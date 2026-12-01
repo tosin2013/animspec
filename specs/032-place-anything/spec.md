@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-01
 
-**Status**: Implemented (0.13.0)
+**Status**: Shipped in 0.13.0
 
 **Input**: Issues #205, #204, #197, #172, #195 and #198, from building music videos and a Short on
 0.12.0. Maintainer decisions (2026-12-01): ship the six together, and make drawn art reach

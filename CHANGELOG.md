@@ -6,6 +6,27 @@ package version ships is listed because a render manifest that records the packa
 also pins the vocabulary it was drawn with. Intended changes to the reference frames are
 logged separately in [golden/CHANGES.md](golden/CHANGES.md).
 
+## 0.13.0 — 2026-12-01 (vocabulary 25)
+
+Place anything, and draw anything: a `grid` can be placed, sized and shaded with 15 colours, so
+16-bit console style art needs no image files; built-in shapes, signs and particles can be placed
+too. No existing reference frame moved, and every default reproduces 0.12.0.
+
+- **Drawn objects** (spec 032, #205, #204): `grid` takes `x`, `y`, `width` and `height`, all
+  bindable, and `gap` (0 is seamless pixel art, drawn as one operation). `colors` names up to 15
+  roles that the pattern digits `1`–`9` and `A`–`F` draw; a digit naming `bg` is an opaque cell.
+  Without `colors`, digits read as off, as before. The `pattern` descriptions state the 64 × 64
+  limit, and the validator reports digits with no colour.
+- **Placed shapes** (#197, #172): `x` and `y` on `rings`, `orbits`, `particles`, `shape` and
+  `spiral`; `radius` and `period` on `rings`, so it can loop cleanly.
+- **`led`** (#195): `x`, `y`, `width` and `size`.
+- **`emitter`** (#198): `colour`, and `source: "point"` at `x`, `y`.
+- **Gates**: twelve full-frame palette grids are a permanent composition budget case. The skills
+  check rejects unquoted YAML that parsers misread, which made skills tools skip the
+  animspec-author skill 0.12.0 shipped (fixed on `main` on 2026-11-24).
+- **animspec-author v2.5**: a guide to drawing your own art.
+- Docs site dependency: vue 3.5.46 (#201).
+
 ## 0.12.0 — 2026-11-23 (vocabulary 24)
 
 Stickman learns to bow and spin and to walk in from off-frame; the render manifest carries what
