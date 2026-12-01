@@ -5,8 +5,8 @@ license: Apache-2.0
 compatibility: Requires Node.js 22+ and npm on macOS or Linux. ffmpeg is needed only to assemble video; GitHub access only to file vocabulary gaps.
 metadata:
   author: tosin2013
-  version: "2.4"
-  animspec: "0.12.0"
+  version: "2.5"
+  animspec: "0.13.0"
 ---
 
 # animspec author
@@ -151,7 +151,10 @@ is close, start from it and adapt it rather than writing from a blank page.
 The levers (layered composition, camera moves, signal binds, clips with
 transitions, accent and retro profiles, characters, kinetic type) and an
 art-direction checklist are in
-[references/creative-direction.md](references/creative-direction.md).
+[references/creative-direction.md](references/creative-direction.md). When the
+thing you want isn't in the vocabulary, you can **draw it** in pixels, up to
+16-bit sprite quality from 0.13.0:
+[references/pixel-art.md](references/pixel-art.md).
 Determinism is not a reason to be plain: the same spec renders the same
 frames, however bold the spec is.
 
@@ -341,7 +344,8 @@ order:
 
 1. **Verify the gap before claiming it.** Check the full registry (your
    selection plus the vocabulary documents) and try params and `bind`s. Many
-   "gaps" are an existing primitive with different params — those are not
+   "gaps" are an existing primitive with different params, or an object you can
+   draw with a `grid` pattern ([references/pixel-art.md](references/pixel-art.md)) — those are not
    gaps, and the repo will decline them as such.
 2. **Substitute deliberately, and say so.** If the piece must ship, use the
    nearest expressible alternative and state the substitution plainly in your
@@ -375,6 +379,7 @@ order:
 - This skill's own references (loaded only when needed):
   [creative-direction.md](references/creative-direction.md),
   [backgrounds-and-scenes.md](references/backgrounds-and-scenes.md),
+  [pixel-art.md](references/pixel-art.md),
   [render-manifest.md](references/render-manifest.md),
   [audio-handoff.md](references/audio-handoff.md),
   [filing-gaps.md](references/filing-gaps.md)

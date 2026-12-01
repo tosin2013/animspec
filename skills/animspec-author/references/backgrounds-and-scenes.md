@@ -26,6 +26,7 @@ everything else. Layers draw back to front, at most 12 per clip.
 | Rushing tunnel | `tunnel` | `retro` kit only |
 | Star field | `dots` | core: name it |
 | Cell field or pattern wall | `grid`, `checker` (with `pattern`) | core: name it |
+| A drawn object or prop, 16-bit style | a placed `grid` with `colors` ([pixel-art.md](pixel-art.md), 0.13.0+) | core: name it |
 | Static or texture | `noise` | core: name it |
 | Gradient sky or floor | `dither` (`colors`, region `x0`..`y1`, `drive: "none"`) | contrib: name it |
 | Your own art: a painted set, a photo, a tiling strip | `image` with declared `assets` | contrib: name it |

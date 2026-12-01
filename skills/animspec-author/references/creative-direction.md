@@ -169,6 +169,8 @@ Copy the named showcase spec, then change its content.
 
 ### Characters: give the data a face
 
+- **Your own**, drawn in pixels with shading ([pixel-art.md](pixel-art.md), 0.13.0+). Prefer it when the piece needs
+  an identity nobody else has.
 - `stickman` is the house avatar: walk, run, jump, punch, kick, fall, ko,
   wave, dance (and `bow`, `spin` from 0.12.0), `point`/`present`/`look` at a
   target, `speech` bubbles from the frame's label, crowds (`count`), and six
