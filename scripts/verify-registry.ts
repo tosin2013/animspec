@@ -427,6 +427,13 @@ if (record) {
         else if (inMeta && nested) meta[nested[1]] = nested[2];
         else if (line.trim()) skillProblems.push(`${file}: unparsed frontmatter line "${line}"`);
       }
+      // A plain YAML value may not contain ": " or " #", or start with an indicator: real
+      // parsers reject the file and skip the skill (0.12.0 shipped one). Quote it instead.
+      for (const [k, v] of [...Object.entries(fields), ...Object.entries(meta)]) {
+        if (/^".*"$|^'.*'$/.test(v)) continue;
+        if (/: |:$| #/.test(v) || /^[\[\]{}&*!|>%@`"',?-]/.test(v)) skillProblems.push(`${file}: ${k} must be quoted (YAML would misread it)`);
+      }
+      for (const k of ["description", "compatibility"]) if (/^".*"$/.test(fields[k] ?? "")) fields[k] = fields[k].slice(1, -1);
       const unknown = Object.keys(fields).filter((k) => !["name", "description", "license", "compatibility", "metadata", "allowed-tools"].includes(k));
       if (unknown.length) skillProblems.push(`${file}: fields outside the spec: ${unknown.join(", ")}`);
       const name = fields.name ?? "";

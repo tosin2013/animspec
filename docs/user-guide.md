@@ -301,6 +301,16 @@ or a page:
   rows; `cols` and `rows` are ignored. On `checker` the pattern repeats across the squares
   from the top-left, and `size` still sets the square size.
 - At most 64 × 64 cells. Spaces are ignored but count toward the length limit.
+- **Placing** (0.13.0): `grid` takes `x` and `y` (its centre) and `width` and `height`, all
+  fractions of the frame and all bindable. The defaults fill the frame. For square cells,
+  `height = width × (frame width / frame height) × rows / cols`.
+- **`gap`** (0.13.0) is the empty pixels on each side of every cell (default 1). With
+  `solid: true`, `gap: 0` draws seamless pixel art, copied in as one operation.
+- **Palette art** (0.13.0): `colors` on `grid` names up to 15 roles (`bg`, `fg`, `accent` or a
+  `roles` name), and the pattern's digits `1`–`9` and `A`–`F` draw them in order. That is a
+  16-bit console sprite: 15 colours, up to 64 × 64. Colour needs `creative`; otherwise the
+  names become an even grey ramp. A digit naming `bg` is an opaque background cell, so an
+  object can hide what is behind it. Without `colors`, digits read as off.
 - `breaks` turns or shifts single cells: entries split by `;`, each `col,row` (from 0 at the
   top-left) followed by `r<degrees>` (-45..45), `dx<cells>` and/or `dy<cells>` (-1..1). A
   cell named twice adds its values; order does not matter; at most 16 entries.

@@ -1275,6 +1275,41 @@ const CROSS_TYPE_TOLERANCE = 8;
   check("stickman: coords x -0.2 stays off-frame (no longer clamped to the edge)", viaCoords(-0.2) === 0 && viaCoords(0.5) > 0);
 }
 
+// 15. Placed objects and palette art (spec 032).
+{
+  const W = 320, H = 180, roles = { p1: "#102030", p2: "#405060", p3: "#708090", p4: "#a0b0c0" };
+  const z = Float64Array.from({ length: 64 }, (_, i) => 0.9 - i / 100);
+  const px = (layers: unknown[], o: { creative?: boolean; t?: number; extra?: object } = {}) => {
+    const ctx = createCanvas(W, H).getContext("2d"), t = o.t ?? 1.5;
+    drawSpec(ctx, { width: W, height: H }, { index: Math.round(t * 30), t, values: z, spectrum: z, amplitude: 0.6, energy: 0.6, beat: 1 }, validateAnimSpec({ background: "black", accent: "#d02020", roles, layers, ...o.extra }).spec as any, { reducedFlicker: true, creative: o.creative ?? true, seed: 7 });
+    return ctx.getImageData(0, 0, W, H).data;
+  };
+  const hash = (d: Uint8ClampedArray) => crypto.createHash("sha256").update(d).digest("hex");
+  const at = (d: Uint8ClampedArray, x: number, y: number) => [...d.subarray((y * W + x) * 4, (y * W + x) * 4 + 3)].join();
+  const boxOf = (d: Uint8ClampedArray) => { let x0 = W, y0 = H, x1 = -1, y1 = -1; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) { const x = (i / 4) % W, y = Math.floor(i / 4 / W); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1].join(); };
+  const art = { type: "grid", solid: true, gap: 0, pattern: "####/####/####/####" };
+  check("grid: a placed, sized grid fills exactly its rectangle", boxOf(px([{ ...art, x: 0.25, y: 0.5, width: 0.25, height: 0.4 }])) === "40,54,119,125");
+  check("grid: gap 0 leaves no seams, the default gap does", (() => { const n = (d: Uint8ClampedArray) => { let k = 0; for (let x = 0; x < W; x++) if (d[(90 * W + x) * 4] < 60) k++; return k; }; return n(px([art])) === 0 && n(px([{ ...art, gap: 1 }])) > 0; })());
+  check("grid: the off-screen copy and the per-cell path draw the same picture", hash(px([{ ...art, pattern: "#1a2/.3#./4b~#", colors: "p1,p2,p3,p4", x: 0.6, width: 0.5, height: 0.5 }])) === hash(px([{ ...art, pattern: "#1a2/.3#./4b~#", colors: "p1,p2,p3,p4", x: 0.6, width: 0.5, height: 0.5, breaks: "1,1 dx0" }])));
+  check("grid: digits draw their roles exactly", (() => { const d = px([{ ...art, pattern: "1234", colors: "p1,p2,p3,p4" }]); return at(d, 40, 90) === "16,32,48" && at(d, 120, 90) === "64,80,96" && at(d, 200, 90) === "112,128,144" && at(d, 280, 90) === "160,176,192"; })());
+  check("grid: without colors, digits read as off, as before", hash(px([{ ...art, pattern: "1234" }])) === hash(px([{ ...art, pattern: "...." }])));
+  check("grid: bg is an opaque cell that hides the layer behind; . does not", (() => { const back = { type: "grid", solid: true, gap: 0, pattern: "a" }; return at(px([back, { ...art, pattern: "1", colors: "bg" }]), 160, 90) === "0,0,0" && at(px([back, { ...art, pattern: ".", colors: "bg" }]), 160, 90) === "208,32,32"; })());
+  check("grid: in monochrome the palette is an even grey ramp", (() => { const d = px([{ ...art, pattern: "123", colors: "p1,p2,p3" }], { creative: false }); return at(d, 50, 90) === "0,0,0" && at(d, 160, 90) === "128,128,128" && at(d, 270, 90) === "255,255,255"; })());
+  check("grid: off-frame and partly off-frame grids draw only what shows", boxOf(px([{ ...art, x: -0.4, width: 0.2, height: 0.2 }])) === "320,180,-1,-1" && boxOf(px([{ ...art, x: 0, width: 0.2, height: 0.2 }])) === "0,72,31,107");
+  check("grid: a bound x moves it", hash(px([{ ...art, width: 0.2, height: 0.2, bind: { x: { from: "osc", wave: "sine", period: 4, out: [0.2, 0.8] } } }], { t: 0 })) !== hash(px([{ ...art, width: 0.2, height: 0.2, bind: { x: { from: "osc", wave: "sine", period: 4, out: [0.2, 0.8] } } }], { t: 1 })));
+  for (const type of ["rings", "orbits", "particles", "shape", "spiral", "led"]) {
+    const base = type === "led" ? { type, text: "HI", scroll: false, width: 0.3, size: 0.2 } : { type };
+    check(`${type}: the default position is the frame centre, and x/y move it`, hash(px([base])) === hash(px([{ ...base, x: 0.5, y: 0.5 }])) && hash(px([base])) !== hash(px([{ ...base, x: 0.3, y: 0.4 }])));
+    check(`${type}: renders identically twice at a moved position`, hash(px([{ ...base, x: 0.3, y: 0.4 }])) === hash(px([{ ...base, x: 0.3, y: 0.4 }])));
+  }
+  check("rings: a period loops cleanly, and the default keeps its 10 s", hash(px([{ type: "rings", period: 2 }], { t: 0 })) === hash(px([{ type: "rings", period: 2 }], { t: 2 })) && hash(px([{ type: "rings" }], { t: 1 })) === hash(px([{ type: "rings", period: 10 }], { t: 1 })) && hash(px([{ type: "rings", radius: 0.2 }])) !== hash(px([{ type: "rings" }])));
+  check("rings: pixel mode honours x, y and radius", hash(px([{ type: "rings", x: 0.2, radius: 0.2 }], { extra: { pixelMode: true } })) !== hash(px([{ type: "rings", radius: 0.2 }], { extra: { pixelMode: true } })));
+  const em = { type: "emitter", shape: "dust", rate: 100, size: 40, life: 2, speed: 0.05 };
+  const inked = (d: Uint8ClampedArray) => { let red = 0, white = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 60 && d[i + 1] < 40) red++; if (d[i + 1] > 60) white++; } return [red, white]; };
+  check("emitter: colour accent is the accent, the default is fg", inked(px([{ ...em, colour: "accent" }]))[0] > 0 && inked(px([{ ...em, colour: "accent" }]))[1] === 0 && inked(px([em]))[1] > 0);
+  check("emitter: source point spawns at x, y; x and y do nothing otherwise", (() => { const [x0, , x1] = boxOf(px([{ ...em, source: "point", x: 0.25, y: 0.3, gravity: 0 }])).split(",").map(Number); return x0 > 40 && x1 < 130 && hash(px([{ ...em, x: 0.1, y: 0.9 }])) === hash(px([em])); })());
+}
+
 if (failures > 0) {
   console.error(`\ndeterminism gate FAILED (${failures} check(s))`);
   process.exit(1);

@@ -368,6 +368,13 @@ const PROFILE_CASES: Record<string, { spec: Spec; creative: boolean }> = {
   "profile:gameboy-dark": { creative: true, spec: { profile: "gameboy-dmg", pixelMode: true, layers: GB_LAYERS } },
   "profile:gameboy-mono": { creative: false, spec: { background: "white", profile: "gameboy-dmg", pixelMode: true, layers: GB_LAYERS } },
   "profile:genesis-image": { creative: true, spec: { profile: "genesis", pixelMode: true, accent: "#e02020", roles: { sea: "#2050c8" }, assets: { photo: { sha256: ZERO_SHA, width: 96, height: 64 } }, layers: [{ type: "image", asset: "photo", fit: "cover", drive: "none" }, { type: "dither", colors: "sea,accent", y0: 0.7, matrix: "2", drive: "none" }] } },
+  // Spec 032: placed objects and palette art.
+  "grid:palette-placed": { creative: true, spec: { roles: { p1: "#12080c", p2: "#7c5440", p3: "#dcc090", p4: "#d02020" }, layers: [{ type: "rings", x: 0.3, y: 0.4, radius: 0.3, period: 3 }, { type: "grid", solid: true, gap: 0, colors: "p1,p2,p3,p4,bg", pattern: ".1111./122331/145541/122331/.1~~1.", x: 0.3, y: 0.4, width: 0.4, height: 0.5 }] } },
+  "grid:palette-mono": { creative: false, spec: { background: "white", layers: [{ type: "grid", solid: true, gap: 0, colors: "p1,p2,p3", pattern: "123/321", x: 0.9, width: 0.5, height: 0.5 }] } },
+  "grid:placed-gap": { creative: false, spec: { layers: [{ type: "grid", pattern: "#a#/b~b", gap: 4, x: 0.6, y: 0.4, width: 0.5, height: 0.6, gridlines: true, breaks: "1,0 r20" }] } },
+  "centred:placed": { creative: true, spec: { accent: "#e02020", layers: [{ type: "orbits", x: 0.2, y: 0.3 }, { type: "particles", x: 0.8, y: 0.3 }, { type: "shape", x: 0.2, y: 0.8, size: 0.15 }, { type: "spiral", x: 0.8, y: 0.8 }] } },
+  "led:placed": { creative: true, spec: { accent: "#e02020", layers: [{ type: "led", text: "SIDE B", scroll: false, x: 0.4, y: 0.2, width: 0.6, size: 0.25 }] } },
+  "emitter:point-accent": { creative: true, spec: { accent: "#e02020", pixelMode: true, layers: [{ type: "emitter", source: "point", x: 0.3, y: 0.3, colour: "accent", rate: 120, size: 30, spread: 60, speed: 0.2 }] } },
   "dither:matrix2": { creative: false, spec: { layers: [{ type: "dither", matrix: "2" }] } },
 };
 

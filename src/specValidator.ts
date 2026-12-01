@@ -1,5 +1,5 @@
 import type { AnimSpec, CameraShake, CameraSpec, Clip, Transition } from "./specInterpreter.js";
-import { PROFILE_NAMES, type ProfileName, getPrimitive, parseBreaks, parseDitherColors, parsePattern, sanitizeBind, sanitizeRoles, sanitizeLayer, buildJsonSchema, VOCABULARY_VERSION, PRIMITIVES } from "./primitives/registry.js";
+import { PROFILE_NAMES, type ProfileName, getPrimitive, parseBreaks, parseDitherColors, parseRoleList, GRID_MAX_COLORS, parsePattern, sanitizeBind, sanitizeRoles, sanitizeLayer, buildJsonSchema, VOCABULARY_VERSION, PRIMITIVES } from "./primitives/registry.js";
 import { isFontKey } from "./fonts/index.js";
 import { sanitizeAssets, type AssetRecord } from "./assets.js";
 import { parseExternalType, registeredPlugin, sanitizePlugins } from "./plugins.js";
@@ -256,8 +256,14 @@ function sanitizeLayerList(
         for (const msg of parseDitherColors(typeof clean.colors === "string" ? clean.colors : "").problems) report(`dither ${msg}`);
       }
       if (clean.type === "grid" || clean.type === "checker") {
-        const pat = parsePattern(typeof clean.pattern === "string" ? clean.pattern : "");
+        const pat = parsePattern(typeof clean.pattern === "string" ? clean.pattern : "", clean.type === "grid" && typeof clean.colors === "string" && clean.colors.trim() !== "");
         for (const msg of pat.problems) report(`${clean.type} ${msg}`);
+        if (clean.type === "grid" && typeof clean.colors === "string" && clean.colors.trim() !== "") {
+          const { names, problems } = parseRoleList(clean.colors, GRID_MAX_COLORS);
+          for (const msg of problems) report(`grid ${msg}`);
+          const top = Math.max(0, ...pat.cells.flatMap((r) => [...r].map((c) => (/[1-9A-F]/.test(c) ? parseInt(c, 16) : 0))));
+          if (top > names.length) report(`grid pattern: digit ${top.toString(16).toUpperCase()} has no colour (colors names ${names.length}); drawn as off`);
+        }
         if (typeof clean.breaks === "string" && clean.breaks.trim() !== "") {
           // Grid size is known for grid (the pattern's, else cols/rows); a
           // checker's depends on the frame size, so cells outside it are not reported.
