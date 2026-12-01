@@ -236,10 +236,18 @@ export function nearestPaletteRgb(p: Palette, c: readonly number[]): [number, nu
  * first six used. Pure: draw and the validator read it the same way.
  */
 export function parseDitherColors(s: string): { names: string[]; problems: string[] } {
+  return parseRoleList(s, DITHER_MAX_STOPS);
+}
+
+/** Most colours a grid's `colors` names: one per pattern digit 1-9 and A-F (spec 032). */
+export const GRID_MAX_COLORS = 15;
+
+/** Comma-separated role names, at most `max`; problems are reported, never thrown. */
+export function parseRoleList(s: string, max: number): { names: string[]; problems: string[] } {
   const problems: string[] = [];
   let names = s.split(",").map((x) => x.trim()).filter((x) => x !== "");
   if (names.length === 0) problems.push("colors: empty; nothing drawn");
-  if (names.length > DITHER_MAX_STOPS) { problems.push(`colors: only the first ${DITHER_MAX_STOPS} are used`); names = names.slice(0, DITHER_MAX_STOPS); }
+  if (names.length > max) { problems.push(`colors: only the first ${max} are used`); names = names.slice(0, max); }
   for (const n of names) {
     if (!(BUILTIN_ROLES as readonly string[]).includes(n) && !ROLE_NAME.test(n)) problems.push(`colors: "${n}" is not a role name; drawn as its grey`);
   }
@@ -375,11 +383,12 @@ export const BREAKS_MAX = 16;
 /**
  * Read a `pattern` string: rows split by `/`, one letter per cell (`.` off,
  * `#` fg, `a` accent, `b` second tone (spec 019), `~` spectrum). Spaces are
- * ignored. Unknown letters read as `.`, short rows are padded with `.`, and
+ * ignored. With `palette` (a grid that sets `colors`, spec 032) the digits 1-9
+ * and A-F are cells too. Unknown letters read as `.`, short rows are padded with `.`, and
  * anything past 64 x 64 is cut; each is reported in `problems`. Pure: `draw`
  * and the validator read the same string the same way.
  */
-export function parsePattern(s: string): { cols: number; rows: number; cells: string[]; problems: string[] } {
+export function parsePattern(s: string, palette = false): { cols: number; rows: number; cells: string[]; problems: string[] } {
   const problems: string[] = [];
   const text = s.replace(/\s+/g, "");
   if (text === "") return { cols: 0, rows: 0, cells: [], problems };
@@ -391,7 +400,7 @@ export function parsePattern(s: string): { cols: number; rows: number; cells: st
     if (r.length > PATTERN_MAX) cut = true;
     let out = "";
     for (const ch of r.slice(0, PATTERN_MAX)) {
-      if (ch === "." || ch === "#" || ch === "a" || ch === "b" || ch === "~") out += ch;
+      if (ch === "." || ch === "#" || ch === "a" || ch === "b" || ch === "~" || (palette && /[1-9A-F]/.test(ch))) out += ch;
       else { unknown.add(ch); out += "."; }
     }
     return out;
@@ -492,7 +501,7 @@ function fillRotatedRectSolid(ctx: CanvasRenderingContext2D, cx: number, cy: num
  * changes tier or replacement (see
  * specs/003-vocab-version-tiers/contracts/vocabulary-version.md).
  */
-export const VOCABULARY_VERSION: number = 24;
+export const VOCABULARY_VERSION: number = 25;
 
 export const PRIMITIVES: PrimitiveDef[] = [
   // ===== structure =====
@@ -507,15 +516,37 @@ export const PRIMITIVES: PrimitiveDef[] = [
       threshold: { type: "number", min: 0, max: 1, default: 0.15 },
       gridlines: { type: "boolean", default: false },
       solid: { type: "boolean", default: false, desc: "lit cells at full opacity on whole pixels, for print and other hard-alpha targets" },
-      pattern: { type: "string", default: "", maxLen: 4159, example: "##.a.##/#b...b#/..###../#b...b#/##.a.##", desc: "one letter per cell, rows split by /: . off, # fg, a accent, b second tone (roles.fg2 in creative mode, else mid grey), ~ spectrum; sets the grid size (spaces count toward the length)" },
+      pattern: { type: "string", default: "", maxLen: 4159, example: "##.a.##/#b...b#/..###../#b...b#/##.a.##", desc: "one letter per cell, rows split by /: . off, # fg, a accent, b second tone (roles.fg2 in creative mode, else mid grey), ~ spectrum; sets the grid size, at most 64 x 64 cells (64 x 36 fills a 16:9 frame with square cells, 36 x 64 a 9:16 one; with `colors`, 1-9 and A-F are palette colours; spaces count toward the length)" },
       breaks: { type: "string", default: "", maxLen: 512, example: "3,2 r15; 0,4 dx0.25", desc: "cells to turn or shift, e.g. '3,2 r15; 5,1 dx0.5 dy-0.25' (col,row from 0; r degrees -45..45; dx/dy cells -1..1)" },
+      x: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "horizontal centre, as a fraction of the frame; below 0 or above 1 is off-frame" },
+      y: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "vertical centre, as a fraction of the frame; below 0 or above 1 is off-frame" },
+      width: { type: "number", min: 0.01, max: 2, default: 1, desc: "width of the grid as a fraction of the frame width; for square cells, height = width x (frame width / frame height) x rows / cols" },
+      height: { type: "number", min: 0.01, max: 2, default: 1, desc: "height of the grid as a fraction of the frame height" },
+      colors: { type: "string", default: "", maxLen: 400, example: "bg,fg2,accent,fg", desc: "comma-separated role names (bg, fg, accent or a `roles` name), up to 15: the pattern digits 1-9 and A-F draw them in order, for 16-bit style shaded art; bg is a solid background cell; digits read as off when empty" },
+      gap: { type: "number", min: 0, max: 16, default: 1, desc: "empty pixels left on each side of every cell; 0 makes solid, seamless pixel art" },
     },
     draw(ctx, d, f, l, p) {
       // A `pattern` (spec 018) sets the grid size and each cell's role; without
       // one every cell is a spectrum cell, exactly as before.
-      const pat = parsePattern(str(l, "pattern", ""));
+      const colors = str(l, "colors", "").trim();
+      const pat = parsePattern(str(l, "pattern", ""), colors !== "");
+      // Spec 032: the digit k draws the k-th name in `colors`; like a dither stop, a
+      // name with no creative colour is an even bg-fg grey.
+      const names = colors === "" ? [] : parseRoleList(colors, GRID_MAX_COLORS).names;
+      const inks = names.map((name, i): string => {
+        if (name === "bg" || name === "fg" || name === "accent") return p[name];
+        const c = p.roles?.[name];
+        if (c) return c;
+        const k = names.length === 1 ? 0 : i / (names.length - 1);
+        if (p.bg !== "black" && p.bg !== "white") return hexOf(nearestPaletteRgb(p, mixRgb(rgbOfColour(p.bg), rgbOfColour(p.fg), k)));
+        const g = Math.round(255 * k), v = p.bg === "white" ? 255 - g : g, q = p.profile === "genesis" ? snap9(v) : v;
+        return hexOf([q, q, q]);
+      });
       const cols = pat.rows > 0 ? pat.cols : num(l, "cols", 32), rows = pat.rows > 0 ? pat.rows : num(l, "rows", 18);
-      const cw = d.width / cols, ch = d.height / rows, spec = f.spectrum, th = num(l, "threshold", 0.15);
+      // Spec 032: the grid's rectangle. The defaults give exactly (0, 0, d.width, d.height).
+      const gw = num(l, "width", 1) * d.width, gh = num(l, "height", 1) * d.height;
+      const gx0 = num(l, "x", 0.5) * d.width - gw / 2, gy0 = num(l, "y", 0.5) * d.height - gh / 2, gap = Math.round(num(l, "gap", 1));
+      const cw = gw / cols, ch = gh / rows, spec = f.spectrum, th = num(l, "threshold", 0.15);
       const broken = parseBreaks(str(l, "breaks", ""), cols, rows).cells;
       // What a cell draws: a colour and (outside solid) an alpha, or nothing.
       const paint = (c: number, r: number): { style: string; alpha: number } | null => {
@@ -523,6 +554,7 @@ export const PRIMITIVES: PrimitiveDef[] = [
         if (letter === "#") return { style: p.fg, alpha: 1 };
         if (letter === "a") return { style: p.accent, alpha: 1 };
         if (letter === "b") return { style: secondTone(p), alpha: 1 };
+        if (/[1-9A-F]/.test(letter)) { const style = inks[parseInt(letter, 16) - 1]; return style ? { style, alpha: 1 } : null; }
         if (letter !== "~") return null;
         const rf = rows <= 1 ? 1 : 1 - r / rows;
         const inten = (spec[Math.floor((c / cols) * spec.length)] || 0) * (0.4 + 0.6 * rf);
@@ -536,11 +568,42 @@ export const PRIMITIVES: PrimitiveDef[] = [
         if (bool(l, "gridlines")) {
           ctx.strokeStyle = shade(p, "#333", "#ccc", 0.2);
           ctx.lineWidth = 1;
-          for (let i = 0; i <= cols; i++) { const gx = Math.round(i * cw) + 0.5; ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, d.height); ctx.stroke(); }
-          for (let i = 0; i <= rows; i++) { const gy = Math.round(i * ch) + 0.5; ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(d.width, gy); ctx.stroke(); }
+          for (let i = 0; i <= cols; i++) { const gx = Math.round(gx0 + i * cw) + 0.5; ctx.beginPath(); ctx.moveTo(gx, gy0); ctx.lineTo(gx, gy0 + gh); ctx.stroke(); }
+          for (let i = 0; i <= rows; i++) { const gy = Math.round(gy0 + i * ch) + 0.5; ctx.beginPath(); ctx.moveTo(gx0, gy); ctx.lineTo(gx0 + gw, gy); ctx.stroke(); }
         }
         ctx.globalAlpha = 1;
-        const box = (c: number, r: number) => ({ x0: Math.round(c * cw) + 1, x1: Math.round((c + 1) * cw) - 1, y0: Math.round(r * ch) + 1, y1: Math.round((r + 1) * ch) - 1 });
+        // Spec 032: seamless pattern art is built once off-screen, one colour per
+        // pixel, and copied in with one unsmoothed operation.
+        if (gap === 0 && pat.rows > 0 && broken.size === 0) {
+          const ax = Math.max(0, Math.round(gx0)), ay = Math.max(0, Math.round(gy0));
+          const w = Math.min(d.width, Math.round(gx0 + gw)) - ax, h = Math.min(d.height, Math.round(gy0 + gh)) - ay;
+          if (w > 0 && h > 0) {
+            const off = createCanvas(w, h), octx = off.getContext("2d"), img = octx.createImageData(w, h), px = img.data;
+            // Packed through bytes so a word is right on any byte order. Each cell row is
+            // written once and repeated down its height.
+            const words = new Uint32Array(px.buffer, px.byteOffset, w * h), one = new Uint8ClampedArray(4), word = new Uint32Array(one.buffer);
+            for (let r = 0; r < rows; r++) {
+              const y0 = Math.max(0, Math.round(gy0 + r * ch) - ay), y1 = Math.min(h, Math.round(gy0 + (r + 1) * ch) - ay);
+              if (y1 <= y0) continue;
+              for (let c = 0; c < cols; c++) {
+                const cell = paint(c, r);
+                if (!cell) continue;
+                const x0 = Math.max(0, Math.round(gx0 + c * cw) - ax), x1 = Math.min(w, Math.round(gx0 + (c + 1) * cw) - ax);
+                if (x1 <= x0) continue;
+                const [cr, cg, cb] = rgbOfColour(cell.style);
+                one[0] = cr; one[1] = cg; one[2] = cb; one[3] = 255;
+                words.fill(word[0], y0 * w + x0, y0 * w + x1);
+              }
+              for (let y = y0 + 1; y < y1; y++) words.copyWithin(y * w, y0 * w, (y0 + 1) * w);
+            }
+            octx.putImageData(img, 0, 0);
+            ctx.imageSmoothingEnabled = false;
+            (ctx as any).drawImage(off, ax, ay);
+          }
+          ctx.restore();
+          return;
+        }
+        const box = (c: number, r: number) => ({ x0: Math.round(gx0 + c * cw) + gap, x1: Math.round(gx0 + (c + 1) * cw) - gap, y0: Math.round(gy0 + r * ch) + gap, y1: Math.round(gy0 + (r + 1) * ch) - gap });
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
             if (broken.has(`${c},${r}`)) continue;
@@ -574,8 +637,8 @@ export const PRIMITIVES: PrimitiveDef[] = [
       ctx.strokeStyle = bool(l, "gridlines") ? shade(p, "#333", "#ccc", 0.2)
         : p.bg === "black" ? "rgba(255,255,255,0.08)" : p.bg === "white" ? "rgba(0,0,0,0.08)" : `rgba(${rgbOfColour(p.fg).join(",")},0.08)`;
       ctx.lineWidth = 1;
-      for (let i = 0; i <= cols; i++) { ctx.beginPath(); ctx.moveTo(i * cw, 0); ctx.lineTo(i * cw, d.height); ctx.stroke(); }
-      for (let i = 0; i <= rows; i++) { ctx.beginPath(); ctx.moveTo(0, i * ch); ctx.lineTo(d.width, i * ch); ctx.stroke(); }
+      for (let i = 0; i <= cols; i++) { ctx.beginPath(); ctx.moveTo(gx0 + i * cw, gy0); ctx.lineTo(gx0 + i * cw, gy0 + gh); ctx.stroke(); }
+      for (let i = 0; i <= rows; i++) { ctx.beginPath(); ctx.moveTo(gx0, gy0 + i * ch); ctx.lineTo(gx0 + gw, gy0 + i * ch); ctx.stroke(); }
       // Lit cells are translucent (bars/waves/etc. show through); only the
       // strongest read solid, and the very strongest take the accent. Designed
       // cells (`#`, `a`, `b`) are opaque.
@@ -586,7 +649,7 @@ export const PRIMITIVES: PrimitiveDef[] = [
           if (cell) {
             ctx.globalAlpha = cell.alpha;
             ctx.fillStyle = cell.style;
-            ctx.fillRect(c * cw + 1, r * ch + 1, cw - 2, ch - 2);
+            if (cw > 2 * gap && ch > 2 * gap) ctx.fillRect(gx0 + c * cw + gap, gy0 + r * ch + gap, cw - 2 * gap, ch - 2 * gap);
           }
         }
       }
@@ -596,9 +659,9 @@ export const PRIMITIVES: PrimitiveDef[] = [
         ctx.save();
         ctx.globalAlpha = cell.alpha;
         ctx.fillStyle = cell.style;
-        ctx.translate((c + 0.5 + b.dx) * cw, (r + 0.5 + b.dy) * ch);
+        ctx.translate(gx0 + (c + 0.5 + b.dx) * cw, gy0 + (r + 0.5 + b.dy) * ch);
         ctx.rotate((b.r * Math.PI) / 180);
-        ctx.fillRect(-(cw - 2) / 2, -(ch - 2) / 2, cw - 2, ch - 2);
+        if (cw > 2 * gap && ch > 2 * gap) ctx.fillRect(-(cw - 2 * gap) / 2, -(ch - 2 * gap) / 2, cw - 2 * gap, ch - 2 * gap);
         ctx.restore();
       }
       ctx.restore();
@@ -630,7 +693,7 @@ export const PRIMITIVES: PrimitiveDef[] = [
     params: {
       size: { type: "number", min: 8, max: 120, default: 40 },
       threshold: { type: "number", min: 0, max: 1, default: 0.4 },
-      pattern: { type: "string", default: "", maxLen: 4159, example: "#a/~b", desc: "one letter per square, rows split by /, tiled from the top-left: . off, # fg, a accent, b second tone (roles.fg2 in creative mode, else mid grey), ~ spectrum (spaces count toward the length)" },
+      pattern: { type: "string", default: "", maxLen: 4159, example: "#a/~b", desc: "one letter per square, at most 64 x 64, rows split by /, tiled from the top-left: . off, # fg, a accent, b second tone (roles.fg2 in creative mode, else mid grey), ~ spectrum (spaces count toward the length)" },
       breaks: { type: "string", default: "", maxLen: 512, example: "1,1 r15; 2,0 dx0.25", desc: "squares to turn or shift, e.g. '3,2 r15; 5,1 dx0.5 dy-0.25' (col,row from 0; r degrees -45..45; dx/dy cells -1..1)" },
     },
     draw(ctx, d, f, l, p) {
@@ -1088,9 +1151,9 @@ export const PRIMITIVES: PrimitiveDef[] = [
     tier: "core",
     category: "geometry",
     description: "a rotating ring of squares sized by the spectrum; whole pixels in pixel mode",
-    params: { count: { type: "number", min: 1, max: 500, default: 96 } },
+    params: { count: { type: "number", min: 1, max: 500, default: 96 }, x: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "horizontal centre, as a fraction of the frame; below 0 or above 1 is off-frame" }, y: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "vertical centre, as a fraction of the frame; below 0 or above 1 is off-frame" } },
     draw(ctx, d, f, l, p, x) {
-      const count = num(l, "count", 96), spec = f.spectrum, cx = d.width / 2, cy = d.height / 2, minD = Math.min(d.width, d.height), baseR = minD * 0.12;
+      const count = num(l, "count", 96), spec = f.spectrum, cx = num(l, "x", 0.5) * d.width, cy = num(l, "y", 0.5) * d.height, minD = Math.min(d.width, d.height), baseR = minD * 0.12;
       ctx.fillStyle = p.accent;
       for (let i = 0; i < count; i++) {
         const s = spec[Math.floor((i / count) * spec.length)] || 0, a = (i / count) * TAU + f.t * 0.5, r = baseR + s * minD * 0.36;
@@ -1105,9 +1168,9 @@ export const PRIMITIVES: PrimitiveDef[] = [
     tier: "core",
     category: "geometry",
     description: "concentric counter-rotating rings of points",
-    params: { rings: { type: "number", min: 1, max: 12, default: 5 } },
+    params: { rings: { type: "number", min: 1, max: 12, default: 5 }, x: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "horizontal centre, as a fraction of the frame; below 0 or above 1 is off-frame" }, y: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "vertical centre, as a fraction of the frame; below 0 or above 1 is off-frame" } },
     draw(ctx, d, f, l, p) {
-      const rings = num(l, "rings", 5), cx = d.width / 2, cy = d.height / 2, maxR = Math.min(d.width, d.height) * 0.42 * (0.8 + 0.2 * f.amplitude), spec = f.spectrum;
+      const rings = num(l, "rings", 5), cx = num(l, "x", 0.5) * d.width, cy = num(l, "y", 0.5) * d.height, maxR = Math.min(d.width, d.height) * 0.42 * (0.8 + 0.2 * f.amplitude), spec = f.spectrum;
       ctx.fillStyle = p.accent;
       for (let ring = 1; ring <= rings; ring++) {
         const rr = (ring / rings) * maxR, pts = 8 + ring * 4, speed = (ring % 2 === 0 ? 1 : -1) * (0.2 + ring * 0.1);
@@ -1135,9 +1198,9 @@ export const PRIMITIVES: PrimitiveDef[] = [
     tier: "core",
     category: "geometry",
     description: "a reactive polygon at center, radius pulsing with amplitude",
-    params: { sides: { type: "number", min: 3, max: 12, default: 6 }, size: { type: "number", min: 0.1, max: 0.5, default: 0.3 }, thickness: { type: "number", min: 1, max: 32, default: 3, desc: "line width in pixels" } },
+    params: { sides: { type: "number", min: 3, max: 12, default: 6 }, size: { type: "number", min: 0.1, max: 0.5, default: 0.3 }, thickness: { type: "number", min: 1, max: 32, default: 3, desc: "line width in pixels" }, x: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "horizontal centre, as a fraction of the frame; below 0 or above 1 is off-frame" }, y: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "vertical centre, as a fraction of the frame; below 0 or above 1 is off-frame" } },
     draw(ctx, d, f, l, p) {
-      const sides = Math.round(num(l, "sides", 6)), cx = d.width / 2, cy = d.height / 2, r = Math.min(d.width, d.height) * num(l, "size", 0.3) * (0.5 + 0.5 * f.amplitude);
+      const sides = Math.round(num(l, "sides", 6)), cx = num(l, "x", 0.5) * d.width, cy = num(l, "y", 0.5) * d.height, r = Math.min(d.width, d.height) * num(l, "size", 0.3) * (0.5 + 0.5 * f.amplitude);
       ctx.strokeStyle = p.accent; ctx.lineWidth = num(l, "thickness", 3); ctx.beginPath();
       for (let i = 0; i <= sides; i++) { const a = (i / sides) * TAU + f.t * 0.3; const xx = cx + Math.cos(a) * r, yy = cy + Math.sin(a) * r; if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy); }
       ctx.stroke();
@@ -1152,11 +1215,17 @@ export const PRIMITIVES: PrimitiveDef[] = [
       count: { type: "number", min: 1, max: 12, default: 5 },
       thickness: { type: "number", min: 1, max: 32, default: 2, desc: "line width in pixels" },
       tone2: { type: "enum", values: ["none", "alternate"], default: "none", desc: "second tone (roles.fg2 in creative mode, else mid grey) on even rings, counted from 1" },
+      x: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "horizontal centre, as a fraction of the frame; below 0 or above 1 is off-frame" },
+      y: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "vertical centre, as a fraction of the frame; below 0 or above 1 is off-frame" },
+      radius: { type: "number", min: 0.02, max: 1, default: 0.45, desc: "largest ring radius, as a fraction of the shorter frame side" },
+      period: { type: "number", min: 0.5, max: 60, default: 10, desc: "seconds for a ring to grow from the centre to the edge and repeat; a clip of this length loops cleanly" },
     },
     draw(ctx, d, f, l, p, x) {
-      const count = num(l, "count", 5), cx = d.width / 2, cy = d.height / 2, maxR = Math.min(d.width, d.height) * 0.45;
+      const count = num(l, "count", 5), cx = num(l, "x", 0.5) * d.width, cy = num(l, "y", 0.5) * d.height, maxR = Math.min(d.width, d.height) * num(l, "radius", 0.45);
       const thickness = num(l, "thickness", 2), alternate = str(l, "tone2", "none") === "alternate";
-      const radius = (i: number) => ((i / count + f.t * 0.1) % 1) * maxR * (0.6 + 0.4 * f.amplitude);
+      // The default period keeps its original expression, so saved specs draw the same bits.
+      const period = num(l, "period", 10), turn = period === 10 ? f.t * 0.1 : f.t / period;
+      const radius = (i: number) => ((i / count + turn) % 1) * maxR * (0.6 + 0.4 * f.amplitude);
       const colour = (i: number) => (alternate && i % 2 === 0 ? secondTone(p) : p.accent);
       if (x.pixel) {
         const rings = Array.from({ length: count }, (_, k) => ({ r: radius(k + 1), colour: colour(k + 1) }));
@@ -1175,9 +1244,9 @@ export const PRIMITIVES: PrimitiveDef[] = [
     tier: "core",
     category: "geometry",
     description: "a spiral of points winding out from the center",
-    params: { points: { type: "number", min: 20, max: 600, default: 200 }, turns: { type: "number", min: 1, max: 12, default: 5 } },
+    params: { points: { type: "number", min: 20, max: 600, default: 200 }, turns: { type: "number", min: 1, max: 12, default: 5 }, x: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "horizontal centre, as a fraction of the frame; below 0 or above 1 is off-frame" }, y: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "vertical centre, as a fraction of the frame; below 0 or above 1 is off-frame" } },
     draw(ctx, d, f, l, p) {
-      const pts = num(l, "points", 200), turns = num(l, "turns", 5), cx = d.width / 2, cy = d.height / 2, maxR = Math.min(d.width, d.height) * 0.45;
+      const pts = num(l, "points", 200), turns = num(l, "turns", 5), cx = num(l, "x", 0.5) * d.width, cy = num(l, "y", 0.5) * d.height, maxR = Math.min(d.width, d.height) * 0.45;
       ctx.fillStyle = p.fg;
       for (let i = 0; i < pts; i++) { const t = i / pts, a = t * TAU * turns + f.t * 0.5, r = t * maxR; const size = 1 + f.spectrum[Math.floor(t * f.spectrum.length)] * 5; ctx.fillRect(cx + Math.cos(a) * r - size / 2, cy + Math.sin(a) * r - size / 2, size, size); }
     },
@@ -1373,11 +1442,16 @@ export const PRIMITIVES: PrimitiveDef[] = [
       },
       reactive: { type: "boolean", default: true, desc: "modulate brightness by the audio (off = constant)" },
       sensitivity: { type: "number", min: 0, max: 1, default: 0.6, desc: "how hard the effect reacts to level" },
+      x: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "horizontal centre, as a fraction of the frame; below 0 or above 1 is off-frame" },
+      y: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "vertical centre, as a fraction of the frame; below 0 or above 1 is off-frame" },
+      width: { type: "number", min: 0.02, max: 1, default: 1, desc: "width of the sign as a fraction of the frame width" },
+      size: { type: "number", min: 0, max: 1, default: 0, desc: "height of the sign (11 dot rows) as a fraction of the frame height; 0 = automatic, about 65% of the height" },
     },
     draw(ctx, d, f, l, p, x) {
       const rows = 11;
-      const cell = Math.max(4, Math.floor(d.height / (rows + 6)));
-      const gridCols = Math.floor(d.width / cell);
+      const size = num(l, "size", 0);
+      const cell = size > 0 ? Math.max(3, Math.floor((size * d.height) / rows)) : Math.max(4, Math.floor(d.height / (rows + 6)));
+      const gridCols = Math.max(1, Math.floor((num(l, "width", 1) * d.width) / cell));
       const iconName = str(l, "icon", "").trim();
       const effect = str(l, "effect", "glow");
       const reactive = l.reactive === undefined ? true : bool(l, "reactive");
@@ -1446,7 +1520,7 @@ export const PRIMITIVES: PrimitiveDef[] = [
         const n = parseInt(col.replace("#", ""), 16);
         return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
       };
-      const ox = (d.width - gridCols * cell) / 2, oy = (d.height - rows * cell) / 2, dot = cell - 2;
+      const ox = num(l, "x", 0.5) * d.width - (gridCols * cell) / 2, oy = num(l, "y", 0.5) * d.height - (rows * cell) / 2, dot = cell - 2;
       const offColor = shade(p, "#141414", "#ececec", 0.08);
       const [o0, o1, o2] = toRgb(offColor), [l0, l1, l2] = toRgb(p.accent);
       for (let r = 0; r < rows; r++)
@@ -2622,7 +2696,7 @@ export const PRIMITIVES: PrimitiveDef[] = [
       "a seeded particle emitter: petals, sparks, dust, snow or embers spawn from an edge or the centre and fall, drift or burst on the signal — a stateless closed form, so any frame renders alone; opaque whole-pixel squares in pixel mode",
     params: {
       shape: { type: "enum", values: ["petal", "spark", "dust", "snow", "ember"], default: "dust", desc: "particle look" },
-      source: { type: "enum", values: ["top", "bottom", "center", "left", "right"], default: "top", desc: "where particles spawn" },
+      source: { type: "enum", values: ["top", "bottom", "center", "left", "right", "point"], default: "top", desc: "where particles spawn; point = at x, y, falling in a cone of `spread`" },
       rate: { type: "number", min: 0, max: 200, default: 30, desc: "particles per second" },
       life: { type: "number", min: 0.2, max: 20, default: 4, desc: "particle lifetime in seconds" },
       speed: { type: "number", min: 0, max: 1, default: 0.1, desc: "emission speed in frame heights per second" },
@@ -2630,6 +2704,9 @@ export const PRIMITIVES: PrimitiveDef[] = [
       gravity: { type: "number", min: -1, max: 1, default: 0.1, desc: "downward pull in frame heights per second squared (negative rises)" },
       burst: { type: "number", min: 0, max: 1, default: 0, desc: "energy threshold that doubles the density and flashes the source (0 = off)" },
       size: { type: "number", min: 1, max: 64, default: 6, desc: "particle size in px at 1080p" },
+      x: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "horizontal spawn point for source point, as a fraction of the frame" },
+      y: { type: "number", min: -0.5, max: 1.5, default: 0.5, desc: "vertical spawn point for source point, as a fraction of the frame" },
+      colour: { type: "enum", values: ["fg", "accent", "fg2"], default: "fg", desc: "the particles' palette role (fg2: roles.fg2 in creative mode, else mid grey)" },
     },
     draw(ctx, d, f, l, p, x) {
       const rate = num(l, "rate", 30);
@@ -2656,7 +2733,9 @@ export const PRIMITIVES: PrimitiveDef[] = [
         : str(l, "source", "top") === "center" ? [d.width / 2, d.height / 2]
         : str(l, "source", "top") === "left" ? [0, d.height / 2]
         : str(l, "source", "top") === "right" ? [d.width, d.height / 2]
+        : str(l, "source", "top") === "point" ? [num(l, "x", 0.5) * d.width, num(l, "y", 0.5) * d.height]
         : [d.width / 2, 0];
+
       const centreSpray = str(l, "source", "top") === "center";
       const base = str(l, "source", "top") === "bottom" ? -Math.PI / 2 : str(l, "source", "top") === "left" ? 0 : str(l, "source", "top") === "right" ? Math.PI : Math.PI / 2;
 
@@ -2674,8 +2753,9 @@ export const PRIMITIVES: PrimitiveDef[] = [
       const visible = Math.min(active, Math.max(1, Math.ceil(active * swing)));
       const iFirst = iMax - visible + 1;
 
-      ctx.fillStyle = p.fg;
-      ctx.strokeStyle = p.fg;
+      const ink = str(l, "colour", "fg") === "accent" ? p.accent : str(l, "colour", "fg") === "fg2" ? secondTone(p) : p.fg;
+      ctx.fillStyle = ink;
+      ctx.strokeStyle = ink;
       for (let i = iFirst; i <= iMax; i++) {
         const [jA, jS, jZ, jP] = particle(i);
         const a = centreSpray ? (jA - 0.5) * TAU : base + (jA - 0.5) * spreadRad * 2;

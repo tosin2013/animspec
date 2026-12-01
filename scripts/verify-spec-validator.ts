@@ -248,6 +248,14 @@ check("role key order does not change the result", JSON.stringify(rolesOf(revers
 check("a spec without roles has no roles field", !("roles" in (validateAnimSpec({ layers: [{ type: "grid" }] }).spec as any)));
 
 // 12. Dither colors and pixelAspect (spec 021).
+// Grid palette colours (spec 032).
+const paletteGrid = (extra: Record<string, unknown>) => validateAnimSpec({ layers: [{ type: "grid", solid: true, ...extra }] });
+check("grid colors: digits are kept with no report", paletteGrid({ pattern: "12F", colors: "a1,a2,a3,a4,a5,a6,a7,a8,a9,b1,b2,b3,b4,b5,bg" }).errors.length === 0);
+check("grid colors: a digit with no colour is reported", paletteGrid({ pattern: "15", colors: "fg,accent" }).errors.some((e) => e.includes("digit 5 has no colour")));
+check("grid colors: digits without colors are unknown letters, as before", paletteGrid({ pattern: "1" }).errors.some((e) => e.includes("unknown letter \"1\"")));
+check("grid colors: more than 15 names are reported", paletteGrid({ pattern: "1", colors: Array.from({ length: 16 }, (_, i) => `c${i}`).join(",") }).errors.some((e) => e.includes("only the first 15")));
+check("grid colors: a name that is not a role is reported", paletteGrid({ pattern: "1", colors: "Not A Role" }).errors.some((e) => e.includes("is not a role name")));
+check("checker: digits stay unknown letters", validateAnimSpec({ layers: [{ type: "checker", pattern: "1" }] }).errors.some((e) => e.includes("unknown letter")));
 const ditherOf = (colors: string) => validateAnimSpec({ layers: [{ type: "dither", colors }] });
 check("a clean dither reports nothing", ditherOf("bg,sky-1,accent,fg").errors.length === 0);
 check("an empty dither colors is reported", ditherOf(" , ").errors.includes("dither colors: empty; nothing drawn"));

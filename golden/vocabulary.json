@@ -119,10 +119,15 @@
       "version": 24,
       "hash": "592bf3fe69fdf88373a39b1c3479a3dcb9f88445b817ff18327fc9efa76db049",
       "summary": "stickman: bow and spin actions, and x from -0.5 to 1.5 so figures can stand off-frame and walk in (spec 031)"
+    },
+    {
+      "version": 25,
+      "hash": "5dadb4e18a49d1b351a62dd67bf8d6bbe9ec03c82d580cb99fa59a77e35fe17f",
+      "summary": "Place anything (spec 032): grid x, y, width, height, gap and colors; x/y on rings, orbits, particles, shape, spiral and led; rings radius and period; led width and size; emitter colour and source point"
     }
   ],
   "current": {
-    "version": 24,
+    "version": 25,
     "primitives": [
       {
         "type": "grid",
@@ -163,6 +168,41 @@
             "type": "string",
             "maxLen": 512,
             "default": ""
+          },
+          "x": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
+          },
+          "width": {
+            "type": "number",
+            "min": 0.01,
+            "max": 2,
+            "default": 1
+          },
+          "height": {
+            "type": "number",
+            "min": 0.01,
+            "max": 2,
+            "default": 1
+          },
+          "colors": {
+            "type": "string",
+            "maxLen": 400,
+            "default": ""
+          },
+          "gap": {
+            "type": "number",
+            "min": 0,
+            "max": 16,
+            "default": 1
           }
         }
       },
@@ -641,6 +681,18 @@
             "min": 1,
             "max": 500,
             "default": 96
+          },
+          "x": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
           }
         }
       },
@@ -653,6 +705,18 @@
             "min": 1,
             "max": 12,
             "default": 5
+          },
+          "x": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
           }
         }
       },
@@ -689,6 +753,18 @@
             "min": 1,
             "max": 32,
             "default": 3
+          },
+          "x": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
           }
         }
       },
@@ -715,6 +791,30 @@
               "alternate"
             ],
             "default": "none"
+          },
+          "x": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
+          },
+          "radius": {
+            "type": "number",
+            "min": 0.02,
+            "max": 1,
+            "default": 0.45
+          },
+          "period": {
+            "type": "number",
+            "min": 0.5,
+            "max": 60,
+            "default": 10
           }
         }
       },
@@ -733,6 +833,18 @@
             "min": 1,
             "max": 12,
             "default": 5
+          },
+          "x": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
           }
         }
       },
@@ -913,6 +1025,30 @@
             "min": 0,
             "max": 1,
             "default": 0.6
+          },
+          "x": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
+          },
+          "width": {
+            "type": "number",
+            "min": 0.02,
+            "max": 1,
+            "default": 1
+          },
+          "size": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0
           }
         }
       },
@@ -1744,7 +1880,8 @@
               "bottom",
               "center",
               "left",
-              "right"
+              "right",
+              "point"
             ],
             "default": "top"
           },
@@ -1789,6 +1926,27 @@
             "min": 1,
             "max": 64,
             "default": 6
+          },
+          "x": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "min": -0.5,
+            "max": 1.5,
+            "default": 0.5
+          },
+          "colour": {
+            "type": "enum",
+            "values": [
+              "fg",
+              "accent",
+              "fg2"
+            ],
+            "default": "fg"
           }
         }
       },

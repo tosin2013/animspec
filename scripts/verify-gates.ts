@@ -240,6 +240,8 @@ const compositionFails: string[] = [];
     { name: "pixel mode: bars, hbars, rings, emitter, particles", creative: true, spec: { background: "black", accent: "#ff2d2d", pixelMode: true, roles: { fg2: "#d8c8a0" }, layers: [{ type: "bars", tone2: "alternate" }, { type: "hbars" }, { type: "rings", count: 12, thickness: 32, tone2: "alternate" }, { type: "rings", count: 12, thickness: 1 }, { type: "emitter", shape: "petal", rate: 200, size: 40, burst: 0.3 }, { type: "particles", count: 500 }] } },
     // Spec 030: twelve stickman crowds of twelve, 144 figures, classic strokes.
     { name: "stickman: 12 layers of 12-figure crowds", creative: true, spec: { background: "black", accent: "#ff2d2d", layers: Array.from({ length: 12 }, (_, i) => ({ type: "stickman", action: ["dance", "walk", "run", "wave"][i % 4], count: 12, arrangement: "cluster", scale: 0.25, x: 0.1 + (i % 4) * 0.27, y: 0.35 + Math.floor(i / 4) * 0.3, highlight: (i % 12) + 1 })) } },
+    // Spec 032: twelve full-frame layers of 64 x 64 palette art.
+    { name: "palette art: 12 full-frame 64 x 64 grids", creative: true, spec: { background: "black", roles: Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`c${i + 1}`, `#${((i + 1) * 1118481).toString(16).padStart(6, "0")}`])), layers: Array.from({ length: 12 }, () => ({ type: "grid", solid: true, gap: 0, colors: Array.from({ length: 15 }, (_, i) => `c${i + 1}`).join(","), pattern: Array.from({ length: 64 }, (_, y) => Array.from({ length: 64 }, (_, x) => "123456789ABCDEF"[(x * 7 + y) % 15]).join("")).join("/") })) } },
     { name: `heaviest 12 by operations (${heaviest.map((l) => l.type).join(", ")})`, creative: true, spec: { background: "black", accent: "#ff2d2d", layers: heaviest } },
   ];
   const report: string[] = [];
