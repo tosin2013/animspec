@@ -7,7 +7,7 @@ same fixed seed while the signal sweeps quiet to loud and back. The
 [vocabulary page](/vocabulary) carries the full param tables: each card here
 is a picture and a name, the vocabulary is the reference.
 
-Vocabulary version 26 · 46 primitives ·
+Vocabulary version 27 · 47 primitives ·
 rendered with `npm run loops:generate`
 
 <div class="cards">
@@ -377,6 +377,14 @@ rendered with `npm run loops:generate`
       <h3>data-bars<span class="tier">contrib</span></h3>
       <p>a labelled bar chart of the caller's numbers: one bar per frame coord (its y is the value, 0..1, already scaled), named by the frame's labels in order; bars grow in on a frame schedule, staggered, then hold; one `highlight` bar in accent, a thin baseline, optional value ticks; without coords the bars show the spectrum</p>
       <p class="meta">structure · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/loops/hypercube.gif" alt="hypercube: the wireframe of an n-dimensional cube (dims 3-6: 2^n vertices, n·2^(n-1) edges) turning in one axis plane by frame time, projected with perspective one dimension at a time down to 2D; edges along the highest dimension can be drawn in accent to show how the shape is built" loading="lazy">
+    <figcaption>
+      <h3>hypercube<span class="tier">contrib</span></h3>
+      <p>the wireframe of an n-dimensional cube (dims 3-6: 2^n vertices, n·2^(n-1) edges) turning in one axis plane by frame time, projected with perspective one dimension at a time down to 2D; edges along the highest dimension can be drawn in accent to show how the shape is built</p>
+      <p class="meta">geometry · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
     </figcaption>
   </figure>
 </div>
