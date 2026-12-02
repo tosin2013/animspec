@@ -501,7 +501,7 @@ function fillRotatedRectSolid(ctx: CanvasRenderingContext2D, cx: number, cy: num
  * changes tier or replacement (see
  * specs/003-vocab-version-tiers/contracts/vocabulary-version.md).
  */
-export const VOCABULARY_VERSION: number = 25;
+export const VOCABULARY_VERSION: number = 26;
 
 export const PRIMITIVES: PrimitiveDef[] = [
   // ===== structure =====
@@ -2941,6 +2941,121 @@ export const PRIMITIVES: PrimitiveDef[] = [
           ctx.textAlign = "left";
         }
       }
+    },
+  },
+  {
+    type: "data-bars",
+    tier: "contrib",
+    category: "structure",
+    description:
+      "a labelled bar chart of the caller's numbers: one bar per frame coord (its y is the value, 0..1, already scaled), named by the frame's labels in order; bars grow in on a frame schedule, staggered, then hold; one `highlight` bar in accent, a thin baseline, optional value ticks; without coords the bars show the spectrum",
+    params: {
+      orientation: { type: "enum", values: ["vertical", "horizontal"], default: "vertical", desc: "vertical: bars rise from a bottom baseline, labels below; horizontal: bars run right from a left baseline, labels beside" },
+      count: { type: "number", min: 1, max: 32, default: 8, desc: "bars read from coords[0..count-1] (fewer when the frame has fewer coords)" },
+      startFrame: { type: "number", min: 0, max: 100000, default: 0, desc: "frame on which the first bar starts to grow" },
+      framesPerBar: { type: "number", min: 1, max: 120, default: 8, desc: "frames between one bar starting and the next" },
+      growFrames: { type: "number", min: 1, max: 240, default: 18, desc: "frames one bar takes to grow to its value" },
+      highlight: { type: "number", min: -1, max: 31, default: -1, desc: "index of the bar drawn in accent (from 0); -1 for none" },
+      gap: { type: "number", min: 0, max: 0.8, default: 0.25, desc: "gap between bars, as a fraction of each bar's slot" },
+      labels: { type: "boolean", default: true, desc: "draw labels[i] under (or beside) bar i, in the spec's font" },
+      values: { type: "boolean", default: false, desc: "draw a small tick and the bar's percentage of full scale at its end" },
+      x: { type: "number", min: 0, max: 1, default: 0.5, desc: "horizontal centre of the chart's box, as a fraction of the frame width" },
+      y: { type: "number", min: 0, max: 1, default: 0.5, desc: "vertical centre of the chart's box, as a fraction of the frame height" },
+      w: { type: "number", min: 0, max: 1, default: 0.8, desc: "width of the chart's box, as a fraction of the frame width" },
+      h: { type: "number", min: 0, max: 1, default: 0.7, desc: "height of the chart's box, as a fraction of the frame height" },
+    },
+    draw(ctx, d, f, l, p, x) {
+      // Values from the frame only (no state across frames): coords' y in
+      // order, else the spectrum sampled at `count` points, as line-chart does.
+      const want = Math.max(1, Math.min(32, Math.round(num(l, "count", 8))));
+      const unit = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+      const coords = f.coords && f.coords.length > 0 ? f.coords : null;
+      const spec = f.spectrum;
+      const n = coords ? Math.min(want, coords.length) : want;
+      if (!coords && spec.length === 0) return;
+      const values = Array.from({ length: n }, (_, i) =>
+        coords ? unit(coords[i]?.y) : unit(spec[n === 1 ? 0 : Math.round((i * (spec.length - 1)) / (n - 1))]));
+      const names = Array.from({ length: n }, (_, i) => {
+        const s = l.labels !== false ? f.labels?.[i] : undefined;
+        return typeof s === "string" ? s : "";
+      });
+
+      // The chart's box, then the bar area inside it after the label and value bands.
+      const bw = num(l, "w", 0.8) * d.width, bh = num(l, "h", 0.7) * d.height;
+      const bx = num(l, "x", 0.5) * d.width - bw / 2, by = num(l, "y", 0.5) * d.height - bh / 2;
+      if (bw < 2 || bh < 2) return;
+      const vertical = str(l, "orientation", "vertical") !== "horizontal";
+      const showValues = l.values === true;
+      const slot = (vertical ? bw : bh) / n;
+      // Shipped fonts are monospace: a glyph is about 0.6 of the size wide.
+      const fs = Math.max(8, Math.round(Math.min(28, bh * 0.08, vertical ? slot * 0.55 : slot * 0.7)));
+      const cw = fs * 0.6;
+      const hasNames = names.some((s) => s !== "");
+      const longest = names.reduce((m, s) => Math.max(m, s.length), 0);
+      const line = Math.max(1, Math.round(Math.min(d.width, d.height) / 180));
+      let ax0: number, ax1: number, ay0: number, ay1: number; // bar area
+      if (vertical) {
+        ax0 = bx; ax1 = bx + bw;
+        ay1 = by + bh - (hasNames ? Math.round(fs * 1.6) : 0);
+        ay0 = by + (showValues ? Math.round(fs * 1.6) : 0);
+      } else {
+        const nameCol = hasNames ? Math.min(bw * 0.35, longest * cw + fs * 0.6) : 0;
+        const valueCol = showValues ? Math.min(bw * 0.25, 4 * cw + fs * 1.2) : 0;
+        ax0 = bx + nameCol; ax1 = bx + bw - valueCol;
+        ay0 = by; ay1 = by + bh;
+      }
+      const length = vertical ? ay1 - ay0 : ax1 - ax0;
+      if (length < 1) return;
+
+      // Growth: bar i starts framesPerBar·i frames after startFrame and eases in over growFrames.
+      const start = num(l, "startFrame", 0), per = Math.max(1, num(l, "framesPerBar", 8)), grow = Math.max(1, num(l, "growFrames", 18));
+      const grown = (i: number) => { const t = Math.min(1, Math.max(0, (f.index - start - per * i) / grow)); return 1 - (1 - t) ** 3; };
+      const hi = Math.round(num(l, "highlight", -1));
+      const thick = Math.max(1, slot * (1 - Math.min(0.8, Math.max(0, num(l, "gap", 0.25)))));
+      const truncate = (s: string, room: number) => { const k = Math.max(0, Math.floor(room / cw)); return s.length <= k ? s : s.slice(0, k); };
+
+      ctx.save();
+      ctx.font = `${fs}px ${x.font}`;
+      for (let i = 0; i < n; i++) {
+        const g = grown(i), v = values[i] * g, colour = i === hi ? p.accent : p.fg;
+        const mid = (vertical ? ax0 : ay0) + slot * (i + 0.5);
+        const s0 = Math.round(mid - thick / 2), s1 = Math.max(s0 + 1, Math.round(mid + thick / 2));
+        const len = Math.round(v * length);
+        ctx.fillStyle = colour;
+        // Whole-pixel bars, so no edge blends.
+        if (len > 0) {
+          if (vertical) ctx.fillRect(s0, Math.round(ay1) - len, s1 - s0, len);
+          else ctx.fillRect(Math.round(ax0), s0, len, s1 - s0);
+        }
+        if (showValues && g > 0) {
+          const pct = `${Math.round(v * 100)}%`, tick = Math.max(3, Math.round(fs * 0.3));
+          if (vertical) {
+            const top = Math.round(ay1) - len;
+            ctx.fillRect(Math.round(mid - tick), top - line - 2, 2 * tick, line);
+            ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+            ctx.fillText(truncate(pct, slot), mid, top - line - 4);
+          } else {
+            const end = Math.round(ax0) + len;
+            ctx.fillRect(end + 2, Math.round(mid - tick), line, 2 * tick);
+            ctx.textAlign = "left"; ctx.textBaseline = "middle";
+            ctx.fillText(pct, end + line + 5, mid);
+          }
+        }
+        if (names[i] !== "") {
+          if (vertical) {
+            ctx.textAlign = "center"; ctx.textBaseline = "top";
+            ctx.fillText(truncate(names[i], slot), mid, Math.round(ay1) + line + Math.round(fs * 0.3));
+          } else {
+            ctx.textAlign = "right"; ctx.textBaseline = "middle";
+            ctx.fillText(truncate(names[i], ax0 - bx - fs * 0.6), Math.round(ax0) - Math.round(fs * 0.4), mid);
+          }
+        }
+      }
+      // The baseline: one thin foreground line at the bars' base.
+      ctx.fillStyle = p.fg;
+      if (vertical) ctx.fillRect(Math.round(ax0), Math.round(ay1), Math.round(ax1 - ax0), line);
+      else ctx.fillRect(Math.round(ax0) - line, Math.round(ay0), line, Math.round(ay1 - ay0));
+      ctx.restore();
     },
   },
 ];
