@@ -5,8 +5,8 @@ license: Apache-2.0
 compatibility: Requires Node.js 22+ and npm on macOS or Linux. ffmpeg is needed only to assemble video; GitHub access only to file vocabulary gaps.
 metadata:
   author: tosin2013
-  version: "2.5"
-  animspec: "0.13.0"
+  version: "2.6"
+  animspec: "0.14.0"
 ---
 
 # animspec author
@@ -111,8 +111,9 @@ const schema = buildJsonSchema(selection);
 
 **Name the extra primitives you need.** A kit gives a fixed core of types.
 `contrib` primitives (among them `line-chart`, `type-reveal`, `chapter-card`,
-`quote-card`, `ticker`, `hud-score`, `image`, `dither` and `emitter`) are
-never offered unless you name them. Name them, or any core primitive, with
+`quote-card`, `ticker`, `hud-score`, `image`, `dither` and `emitter`, and from
+0.14.0 `data-bars`, `stat-callout`, `table-reveal`, `timeline`, `lower-third`,
+`speed-lines` and `hypercube`) are never offered unless you name them. Name them, or any core primitive, with
 `selectDetailed`, and check what it refuses:
 
 ```ts
@@ -138,6 +139,23 @@ for (const def of selection) console.log(def.type, JSON.stringify(def.params));
 
 For spreadsheet-style data graphics start with `data-viz`; for titles and
 captions start with `text`.
+
+**From 0.14.0, name these for data, time and emphasis** (all `contrib`; your
+data reaches them through the signal frame's `coords` and `labels`, never
+through params):
+
+| Want | Primitive | Where its data comes from |
+|---|---|---|
+| A labelled bar chart of your numbers | `data-bars` | `coords[i].y` (0..1, scaled by you) and `labels[i]` |
+| One big number with a caption | `stat-callout` | the active label (`73%`, `$4.2 bn`) and the next label as the caption |
+| A small table revealed row by row | `table-reveal` | `labels[i]`, cells split on `\|` |
+| Events along a time axis with a playhead | `timeline` | `labels[i]`, and `coords[i].x` for uneven spacing |
+| A name and title strip that slides in | `lower-third` | the active label, `Name \| Title` |
+| Focus or speed lines for impact | `speed-lines` | the signal (length follows level) |
+| A rotating 4-D (up to 6-D) cube | `hypercube` | frame time; `drive: "level"` adds the signal |
+
+Bars always start at zero in `data-bars`: scale your values to 0..1 against a
+maximum that includes zero, and say what the maximum is in a label or caption.
 
 **Find a look before you write — be a little creative.** Before step 3, spend
 a minute on the
