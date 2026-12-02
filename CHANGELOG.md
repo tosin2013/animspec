@@ -6,6 +6,32 @@ package version ships is listed because a render manifest that records the packa
 also pins the vocabulary it was drawn with. Intended changes to the reference frames are
 logged separately in [golden/CHANGES.md](golden/CHANGES.md).
 
+## 0.14.0 — 2026-12-02 (vocabulary 28)
+
+Seven new primitives for data, time and emphasis: labelled bar charts, the n-dimensional cube, a counting stat, a
+timeline, a revealed table, a broadcast lower-third and speed lines, all reading the caller's data from the frame's
+`coords` and `labels`. No existing reference frame moved, and every existing spec renders as it did in 0.13.0.
+52 primitives: 25 core, 5 extended, 22 contrib.
+
+- **`data-bars`** (#209, #211): a labelled bar chart of the caller's values (`coords[i].y`, already scaled) and
+  `labels`, vertical or horizontal, growing on a frame schedule with a stagger, one `highlight` bar in accent,
+  optional value ticks.
+- **`hypercube`** (#210, #212): the n-cube (3 to 6 dimensions) turning in one chosen plane and projected with
+  perspective to 2D, edges along the newest dimension in accent; `drive: "level"` adds the signal to the rotation
+  (`none` turns by frame time alone).
+- **`stat-callout`** (#135, #213): a big number counting up to the active label's value, with a caption line. The
+  shown value steps at most four times a second (twice under `reducedFlicker`), so large digits never flash.
+- **`timeline`** (#136, #213): an axis with event ticks and labels from the frame, and a playhead that advances and
+  highlights the event it passes.
+- **`table-reveal`** (#137, #213): rows of cells from `labels` (split on `|`), revealed row by row, the newest row
+  marked.
+- **`lower-third`** (#138, #213): a name line and a title line (`Name | Title`) in a bar that slides in, holds and
+  slides out.
+- **`speed-lines`** (#142, #213): radial or parallel focus lines around a clear centre, their length following the
+  signal; the per-frame jitter is dropped under `reducedFlicker`.
+- **References**: three cases per new primitive on both processor types (arm64 native, x64 in the
+  `golden:update` container), logged in `golden/CHANGES.md`.
+
 ## 0.13.0 — 2026-12-01 (vocabulary 25)
 
 Place anything, and draw anything: a `grid` can be placed, sized and shaded with 15 colours, so
