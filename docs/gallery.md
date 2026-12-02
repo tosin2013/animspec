@@ -7,7 +7,7 @@ same fixed seed while the signal sweeps quiet to loud and back. The
 [vocabulary page](/vocabulary) carries the full param tables: each card here
 is a picture and a name, the vocabulary is the reference.
 
-Vocabulary version 25 · 45 primitives ·
+Vocabulary version 26 · 46 primitives ·
 rendered with `npm run loops:generate`
 
 <div class="cards">
@@ -368,6 +368,14 @@ rendered with `npm run loops:generate`
     <figcaption>
       <h3>figure<span class="tier">contrib</span></h3>
       <p>minimal schematic human silhouettes in a row, cluster or split arrangement — stand, walk, sit, point, fallen or grouped — with a highlightable figure and staggered reveal, for thought-experiment staging</p>
+      <p class="meta">structure · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/loops/data-bars.gif" alt="data-bars: a labelled bar chart of the caller's numbers: one bar per frame coord (its y is the value, 0..1, already scaled), named by the frame's labels in order; bars grow in on a frame schedule, staggered, then hold; one `highlight` bar in accent, a thin baseline, optional value ticks; without coords the bars show the spectrum" loading="lazy">
+    <figcaption>
+      <h3>data-bars<span class="tier">contrib</span></h3>
+      <p>a labelled bar chart of the caller's numbers: one bar per frame coord (its y is the value, 0..1, already scaled), named by the frame's labels in order; bars grow in on a frame schedule, staggered, then hold; one `highlight` bar in accent, a thin baseline, optional value ticks; without coords the bars show the spectrum</p>
       <p class="meta">structure · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
     </figcaption>
   </figure>

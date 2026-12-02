@@ -124,10 +124,15 @@
       "version": 25,
       "hash": "5dadb4e18a49d1b351a62dd67bf8d6bbe9ec03c82d580cb99fa59a77e35fe17f",
       "summary": "Place anything (spec 032): grid x, y, width, height, gap and colors; x/y on rings, orbits, particles, shape, spiral and led; rings radius and period; led width and size; emitter colour and source point"
+    },
+    {
+      "version": 26,
+      "hash": "af70cb3c2fbd260b19079a061b2f448ed85047525eb40613f007390bb2a70021",
+      "summary": "data-bars: a labelled bar chart of the caller's coords and labels, growing on a frame schedule (issue #209)"
     }
   ],
   "current": {
-    "version": 25,
+    "version": 26,
     "primitives": [
       {
         "type": "grid",
@@ -2024,6 +2029,88 @@
             "min": 0.1,
             "max": 1,
             "default": 0.42
+          }
+        }
+      },
+      {
+        "type": "data-bars",
+        "tier": "contrib",
+        "params": {
+          "orientation": {
+            "type": "enum",
+            "values": [
+              "vertical",
+              "horizontal"
+            ],
+            "default": "vertical"
+          },
+          "count": {
+            "type": "number",
+            "min": 1,
+            "max": 32,
+            "default": 8
+          },
+          "startFrame": {
+            "type": "number",
+            "min": 0,
+            "max": 100000,
+            "default": 0
+          },
+          "framesPerBar": {
+            "type": "number",
+            "min": 1,
+            "max": 120,
+            "default": 8
+          },
+          "growFrames": {
+            "type": "number",
+            "min": 1,
+            "max": 240,
+            "default": 18
+          },
+          "highlight": {
+            "type": "number",
+            "min": -1,
+            "max": 31,
+            "default": -1
+          },
+          "gap": {
+            "type": "number",
+            "min": 0,
+            "max": 0.8,
+            "default": 0.25
+          },
+          "labels": {
+            "type": "boolean",
+            "default": true
+          },
+          "values": {
+            "type": "boolean",
+            "default": false
+          },
+          "x": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.5
+          },
+          "w": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.8
+          },
+          "h": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.7
           }
         }
       }
