@@ -7,7 +7,7 @@ same fixed seed while the signal sweeps quiet to loud and back. The
 [vocabulary page](/vocabulary) carries the full param tables: each card here
 is a picture and a name, the vocabulary is the reference.
 
-Vocabulary version 27 · 47 primitives ·
+Vocabulary version 28 · 52 primitives ·
 rendered with `npm run loops:generate`
 
 <div class="cards">
@@ -385,6 +385,46 @@ rendered with `npm run loops:generate`
       <h3>hypercube<span class="tier">contrib</span></h3>
       <p>the wireframe of an n-dimensional cube (dims 3-6: 2^n vertices, n·2^(n-1) edges) turning in one axis plane by frame time, projected with perspective one dimension at a time down to 2D; edges along the highest dimension can be drawn in accent to show how the shape is built</p>
       <p class="meta">geometry · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/loops/stat-callout.gif" alt="stat-callout: one big number counting up from 0 to the active label's number (the text around it, such as % or a currency sign, drawn as its unit in accent), with a small caption line from the frame's second label; the shown value steps at most 4 times a second (2 with reducedFlicker) so the large digits never strobe, then holds (`text` shows a label without counting)" loading="lazy">
+    <figcaption>
+      <h3>stat-callout<span class="tier">contrib</span></h3>
+      <p>one big number counting up from 0 to the active label's number (the text around it, such as % or a currency sign, drawn as its unit in accent), with a small caption line from the frame's second label; the shown value steps at most 4 times a second (2 with reducedFlicker) so the large digits never strobe, then holds (`text` shows a label without counting)</p>
+      <p class="meta">text · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/loops/timeline.gif" alt="timeline: a horizontal timeline: an axis with event ticks named by the frame's labels (event i at coords[i].x along the axis when given, else evenly spaced) and a playhead that advances with frame time; the elapsed part of the axis is thick, and the event the playhead passed last is drawn in accent" loading="lazy">
+    <figcaption>
+      <h3>timeline<span class="tier">contrib</span></h3>
+      <p>a horizontal timeline: an axis with event ticks named by the frame's labels (event i at coords[i].x along the axis when given, else evenly spaced) and a playhead that advances with frame time; the elapsed part of the axis is thick, and the event the playhead passed last is drawn in accent</p>
+      <p class="meta">structure · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/loops/table-reveal.gif" alt="table-reveal: a small table of text: row i is the frame's labels[i] split on `|` into cells, revealed one row at a time on a schedule of frame time and then held; the newest row is the current one, drawn in accent with a marker at its left, and hairlines separate the rows" loading="lazy">
+    <figcaption>
+      <h3>table-reveal<span class="tier">contrib</span></h3>
+      <p>a small table of text: row i is the frame's labels[i] split on `|` into cells, revealed one row at a time on a schedule of frame time and then held; the newest row is the current one, drawn in accent with a marker at its left, and hairlines separate the rows</p>
+      <p class="meta">text · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/loops/lower-third.gif" alt="lower-third: a broadcast lower-third from the active label `Name | Title`: a name line over a smaller title line, sliding in from its side at frame time 0, holding, then sliding out, once; an accent rule (or a solid accent panel behind the name) marks it (`caption` is a centred subtitle box without this two-tier layout or motion)" loading="lazy">
+    <figcaption>
+      <h3>lower-third<span class="tier">contrib</span></h3>
+      <p>a broadcast lower-third from the active label `Name | Title`: a name line over a smaller title line, sliding in from its side at frame time 0, holding, then sliding out, once; an accent rule (or a solid accent panel behind the name) marks it (`caption` is a centred subtitle box without this two-tier layout or motion)</p>
+      <p class="meta">text · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/loops/speed-lines.gif" alt="speed-lines: manga speed lines: tapered lines running in from beyond the frame edge toward a focus point, leaving a clear centre (radial), or tapered parallel streaks at an angle with a clear band through the focus (parallel); the signal level sets how many lines show and how far they reach, and their length jitters every frame (held still with reducedFlicker)" loading="lazy">
+    <figcaption>
+      <h3>speed-lines<span class="tier">contrib</span></h3>
+      <p>manga speed lines: tapered lines running in from beyond the frame edge toward a focus point, leaving a clear centre (radial), or tapered parallel streaks at an angle with a clear band through the focus (parallel); the signal level sets how many lines show and how far they reach, and their length jitters every frame (held still with reducedFlicker)</p>
+      <p class="meta">motion · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
     </figcaption>
   </figure>
 </div>

@@ -501,7 +501,7 @@ function fillRotatedRectSolid(ctx: CanvasRenderingContext2D, cx: number, cy: num
  * changes tier or replacement (see
  * specs/003-vocab-version-tiers/contracts/vocabulary-version.md).
  */
-export const VOCABULARY_VERSION: number = 27;
+export const VOCABULARY_VERSION: number = 28;
 
 export const PRIMITIVES: PrimitiveDef[] = [
   // ===== structure =====
@@ -3134,6 +3134,350 @@ export const PRIMITIVES: PrimitiveDef[] = [
         for (const [vx, vy] of pts) { ctx.moveTo(vx + r, vy); ctx.arc(vx, vy, r, 0, TAU); }
         ctx.fill();
       }
+      ctx.restore();
+    },
+  },
+  {
+    type: "stat-callout",
+    tier: "contrib",
+    category: "text",
+    description:
+      "one big number counting up from 0 to the active label's number (the text around it, such as % or a currency sign, drawn as its unit in accent), with a small caption line from the frame's second label; the shown value steps at most 4 times a second (2 with reducedFlicker) so the large digits never strobe, then holds (`text` shows a label without counting)",
+    params: {
+      duration: { type: "number", min: 0.2, max: 5, default: 1.5, desc: "seconds the count takes, from frame time 0; it then holds the label's value" },
+      size: { type: "number", min: 0.1, max: 0.6, default: 0.3, desc: "height of the number, as a fraction of the frame height (smaller when the label would not fit the width)" },
+      position: { type: "enum", values: ["center", "left", "right"], default: "center", desc: "horizontal placement of the number and its caption" },
+      decimals: { type: "number", min: 0, max: 3, default: 0, desc: "digits shown after the decimal point (whole number)" },
+      drive: { type: "enum", values: ["level", "none"], default: "level", desc: "level: a short accent meter under the number follows the signal level; none: no meter" },
+    },
+    draw(ctx, d, f, l, p, x) {
+      // The number comes only from the active label; the count is a closed form
+      // of frame time, so any frame renders alone.
+      const raw = (x.text ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+      if (!raw) return;
+      const W = d.width, H = d.height;
+      const m = /[-+]?\d[\d,]*(?:\.\d+)?/.exec(raw);
+      const target = m ? Number(m[0].replace(/,/g, "")) : NaN;
+      const counted = m !== null && Number.isFinite(target);
+      const prefix = counted ? raw.slice(0, m.index) : "";
+      const suffix = counted ? raw.slice(m.index + m[0].length) : "";
+      const decimals = Math.max(0, Math.min(3, Math.round(num(l, "decimals", 0))));
+      let numberText = raw, finalText = raw;
+      if (counted) {
+        // Flash safety: the shown value changes on a fixed step grid, at most 4
+        // times a second (2 with reducedFlicker), so a large digit's pixels
+        // switch at most twice (once) per second, under the 3-flashes rule.
+        const hz = x.reducedFlicker ? 2 : 4;
+        const stepped = Math.ceil(Math.max(0, f.t) * hz - 1e-9) / hz;
+        const k = Math.min(1, stepped / Math.max(0.2, num(l, "duration", 1.5)));
+        finalText = target.toFixed(decimals);
+        // Pad to the final width so the layout never moves while it counts.
+        numberText = (target * (1 - (1 - k) ** 3)).toFixed(decimals).padStart(finalText.length, " ");
+      }
+      let fs = Math.max(10, Math.round(num(l, "size", 0.3) * H));
+      ctx.save();
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.font = `${fs}px ${x.font}`;
+      const full = prefix + finalText + suffix;
+      const fullW = ctx.measureText(full).width;
+      if (fullW > W * 0.9) { fs = Math.max(8, Math.floor((fs * W * 0.9) / fullW)); ctx.font = `${fs}px ${x.font}`; }
+      const preW = ctx.measureText(prefix).width, numW = ctx.measureText(finalText).width;
+      const width = ctx.measureText(full).width;
+      const caption = typeof f.labels?.[1] === "string" ? f.labels[1].replace(/\s+/g, " ").trim() : "";
+      const cfs = Math.max(10, Math.round(fs * 0.28));
+      const meter = str(l, "drive", "level") === "level" && counted;
+      const rule = Math.max(2, Math.round(fs * 0.06));
+      const blockH = fs + (meter ? Math.round(fs * 0.2) + rule : 0) + (caption ? Math.round(cfs * 0.6) + cfs : 0);
+      const position = str(l, "position", "center");
+      const left = position === "left" ? W * 0.06 : position === "right" ? W * 0.94 - width : (W - width) / 2;
+      const top = (H - blockH) / 2;
+      const cy = top + fs / 2;
+      if (prefix) { ctx.fillStyle = p.accent; ctx.fillText(prefix, left, cy); }
+      ctx.fillStyle = p.fg;
+      ctx.fillText(numberText, left + preW, cy);
+      if (suffix) { ctx.fillStyle = p.accent; ctx.fillText(suffix, left + preW + numW, cy); }
+      let y = top + fs;
+      if (meter) {
+        y += Math.round(fs * 0.2);
+        const len = Math.round(numW * Math.min(1, Math.max(0, f.amplitude)));
+        ctx.fillStyle = p.accent;
+        if (len > 0) ctx.fillRect(Math.round(left + preW), Math.round(y), len, rule);
+        y += rule;
+      }
+      if (caption) {
+        y += Math.round(cfs * 0.6);
+        ctx.font = `${cfs}px ${x.font}`;
+        const room = Math.max(1, Math.floor((W * 0.88) / (cfs * 0.6)));
+        const text = caption.slice(0, room);
+        ctx.textAlign = position === "left" ? "left" : position === "right" ? "right" : "center";
+        const ax = position === "left" ? left : position === "right" ? left + width : W / 2;
+        ctx.fillStyle = p.fg;
+        ctx.fillText(text, ax, y + cfs / 2);
+      }
+      ctx.restore();
+    },
+  },
+  {
+    type: "timeline",
+    tier: "contrib",
+    category: "structure",
+    description:
+      "a horizontal timeline: an axis with event ticks named by the frame's labels (event i at coords[i].x along the axis when given, else evenly spaced) and a playhead that advances with frame time; the elapsed part of the axis is thick, and the event the playhead passed last is drawn in accent",
+    params: {
+      events: { type: "number", min: 1, max: 12, default: 5, desc: "how many events to place (whole number); event i is named by labels[i]" },
+      progress: { type: "number", min: 0, max: 1, default: 0, desc: "added to the clock-driven playhead, as a fraction of the axis; bind it to move the playhead by a signal" },
+      period: { type: "number", min: 0, max: 600, default: 10, desc: "seconds for the playhead to cross the axis, then it starts again; 0 = no clock, the playhead sits at progress" },
+      y: { type: "number", min: 0, max: 1, default: 0.6, desc: "height of the axis, as a fraction of the frame height" },
+      labels: { type: "boolean", default: true, desc: "draw labels[i] at event i, alternating below and above the axis" },
+      drive: { type: "enum", values: ["level", "none"], default: "level", desc: "level: the playhead marker grows with the signal level; none: a fixed size" },
+    },
+    draw(ctx, d, f, l, p, x) {
+      // Events and names from the frame only; the playhead is a closed form of
+      // frame time and `progress`, so any frame renders alone.
+      const W = d.width, H = d.height;
+      const n = Math.max(1, Math.min(12, Math.round(num(l, "events", 5))));
+      const unit = (v: number) => Math.min(1, Math.max(0, v));
+      const at = Array.from({ length: n }, (_, i) => {
+        const c = f.coords?.[i];
+        return c && typeof c.x === "number" && Number.isFinite(c.x) ? unit(c.x) : (i + 0.5) / n;
+      });
+      const period = num(l, "period", 10), progress = num(l, "progress", 0);
+      const head = period > 0 ? (((f.t / period + progress) % 1) + 1) % 1 : unit(progress);
+      let current = -1;
+      for (let i = 0; i < n; i++) if (at[i] <= head && (current < 0 || at[i] > at[current])) current = i;
+      const ax0 = Math.round(W * 0.06), ax1 = Math.round(W * 0.94), len = ax1 - ax0;
+      const Y = Math.round(num(l, "y", 0.6) * H);
+      const lw = Math.max(1, Math.round(Math.min(W, H) / 180));
+      const fs = Math.max(10, Math.round(H * 0.035));
+      const px = (v: number) => Math.round(ax0 + v * len);
+      const hx = px(head);
+      ctx.save();
+      // The axis: thin ahead of the playhead, thick behind it.
+      ctx.fillStyle = p.fg;
+      ctx.fillRect(ax0, Y - Math.floor(lw / 2), len, lw);
+      if (hx > ax0) ctx.fillRect(ax0, Y - lw - Math.floor(lw / 2), hx - ax0, lw * 3);
+      // Ticks: passed events full height, future ones half; the current one accent and taller.
+      const tick = Math.max(4, Math.round(fs * 0.6));
+      for (let i = 0; i < n; i++) {
+        const tx = px(at[i]), h = i === current ? tick * 2 : at[i] <= head ? tick : Math.round(tick / 2);
+        ctx.fillStyle = i === current ? p.accent : p.fg;
+        ctx.fillRect(tx - lw, Y - h, lw * 2, h * 2);
+      }
+      if (l.labels !== false) {
+        ctx.font = `${fs}px ${x.font}`;
+        ctx.textAlign = "center";
+        const room = Math.max(1, Math.floor(((2 * len) / n - fs) / (fs * 0.6)));
+        for (let i = 0; i < n; i++) {
+          const s = f.labels?.[i];
+          if (typeof s !== "string") continue;
+          const text = s.replace(/\s+/g, " ").trim().slice(0, room);
+          if (!text) continue;
+          const below = i % 2 === 0;
+          ctx.textBaseline = below ? "top" : "bottom";
+          ctx.fillStyle = i === current ? p.accent : p.fg;
+          ctx.fillText(text, px(at[i]), below ? Y + tick * 2 + lw * 2 : Y - tick * 2 - lw * 2);
+        }
+      }
+      // The playhead: a diamond on the axis, sized by the level under drive level.
+      const level = str(l, "drive", "level") === "level" ? 0.6 + 0.8 * unit(f.amplitude) : 1;
+      const r = Math.max(3, fs * 0.45 * level);
+      ctx.fillStyle = p.fg;
+      ctx.beginPath();
+      ctx.moveTo(hx, Y - r); ctx.lineTo(hx + r, Y); ctx.lineTo(hx, Y + r); ctx.lineTo(hx - r, Y); ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    },
+  },
+  {
+    type: "table-reveal",
+    tier: "contrib",
+    category: "text",
+    description:
+      "a small table of text: row i is the frame's labels[i] split on `|` into cells, revealed one row at a time on a schedule of frame time and then held; the newest row is the current one, drawn in accent with a marker at its left, and hairlines separate the rows",
+    params: {
+      cols: { type: "number", min: 1, max: 6, default: 3, desc: "columns (whole number); a row's cells past this are dropped" },
+      rows: { type: "number", min: 1, max: 8, default: 4, desc: "most rows (whole number), read from labels[0..rows-1]" },
+      interval: { type: "number", min: 0.1, max: 3, default: 0.6, desc: "seconds between one row appearing and the next, from frame time 0" },
+      rules: { type: "boolean", default: true, desc: "hairlines under the revealed rows" },
+      drive: { type: "enum", values: ["level", "none"], default: "level", desc: "level: the current row's marker lengthens with the signal level; none: a fixed marker" },
+    },
+    draw(ctx, d, f, l, p, x) {
+      // Cells from the frame only; the reveal is a closed form of frame time.
+      const W = d.width, H = d.height;
+      const cols = Math.max(1, Math.min(6, Math.round(num(l, "cols", 3))));
+      const maxRows = Math.max(1, Math.min(8, Math.round(num(l, "rows", 4))));
+      const source = f.labels && f.labels.length > 0 ? f.labels : typeof x.text === "string" ? [x.text] : [];
+      const data = source.slice(0, maxRows).map((s) =>
+        (typeof s === "string" ? s : "").split("|").map((c) => c.replace(/\s+/g, " ").trim()).slice(0, cols));
+      const n = data.length;
+      if (n === 0) return;
+      const interval = Math.max(0.1, num(l, "interval", 0.6));
+      const shown = Math.min(n, Math.floor(Math.max(0, f.t) / interval + 1e-9) + 1);
+      const current = shown - 1;
+      // The whole table's box is laid out for every row, so rows never move as they appear.
+      const x0 = Math.round(W * 0.08), x1 = Math.round(W * 0.92);
+      const rowH = Math.max(12, Math.min(Math.round(H * 0.12), Math.floor((H * 0.84) / n)));
+      const top = Math.round((H - rowH * n) / 2);
+      const colW = (x1 - x0) / cols;
+      const fs = Math.max(8, Math.round(Math.min(rowH * 0.5, colW / 4)));
+      const room = Math.max(1, Math.floor((colW - fs * 0.6) / (fs * 0.6)));
+      const lw = Math.max(1, Math.round(Math.min(W, H) / 360));
+      ctx.save();
+      ctx.font = `${fs}px ${x.font}`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      for (let r = 0; r < shown; r++) {
+        const cy = top + r * rowH + rowH / 2;
+        ctx.fillStyle = r === current ? p.accent : p.fg;
+        for (let c = 0; c < data[r].length; c++) {
+          const text = data[r][c].slice(0, room);
+          if (text) ctx.fillText(text, x0 + c * colW, cy);
+        }
+        if (l.rules !== false) { ctx.fillStyle = p.fg; ctx.fillRect(x0, top + (r + 1) * rowH - lw, x1 - x0, lw); }
+      }
+      // The current row's marker, in the margin left of the table.
+      const level = str(l, "drive", "level") === "level" ? 0.3 + 0.7 * Math.min(1, Math.max(0, f.amplitude)) : 1;
+      const mw = Math.max(2, Math.round(W * 0.05 * level)), mh = Math.max(2, Math.round(rowH * 0.4));
+      ctx.fillStyle = p.fg;
+      ctx.fillRect(x0 - Math.round(W * 0.015) - mw, Math.round(top + current * rowH + (rowH - mh) / 2), mw, mh);
+      ctx.restore();
+    },
+  },
+  {
+    type: "lower-third",
+    tier: "contrib",
+    category: "text",
+    description:
+      "a broadcast lower-third from the active label `Name | Title`: a name line over a smaller title line, sliding in from its side at frame time 0, holding, then sliding out, once; an accent rule (or a solid accent panel behind the name) marks it (`caption` is a centred subtitle box without this two-tier layout or motion)",
+    params: {
+      hold: { type: "number", min: 1, max: 10, default: 4, desc: "seconds held on screen between the 0.4 s slide in and the 0.4 s slide out" },
+      side: { type: "enum", values: ["left", "right"], default: "left", desc: "which side it sits on and slides in from" },
+      bar: { type: "enum", values: ["solid", "line", "none"], default: "line", desc: "solid: the name on an accent panel, in the background colour, with the rule under it; line: an accent rule under the name; none: text only" },
+      y: { type: "number", min: 0.5, max: 0.95, default: 0.82, desc: "vertical centre of the block, as a fraction of the frame height" },
+      drive: { type: "enum", values: ["level", "none"], default: "level", desc: "level: the rule lengthens with the signal level; none: a full-length rule" },
+    },
+    draw(ctx, d, f, l, p, x) {
+      // Text from the active label only; the slide is a closed form of frame time.
+      const raw = (x.text ?? "").replace(/\s+/g, " ").trim();
+      if (!raw) return;
+      const bar = raw.indexOf("|");
+      const name = (bar < 0 ? raw : raw.slice(0, bar)).trim();
+      const title = bar < 0 ? "" : raw.slice(bar + 1).replace(/\|/g, " ").trim();
+      if (!name && !title) return;
+      const SLIDE = 0.4, hold = Math.max(1, num(l, "hold", 4)), t = f.t;
+      if (t <= 0 || t >= SLIDE * 2 + hold) return;
+      const k = t < SLIDE ? 1 - (1 - t / SLIDE) ** 3 : t <= SLIDE + hold ? 1 : 1 - ((t - SLIDE - hold) / SLIDE) ** 3;
+      const W = d.width, H = d.height;
+      const fsName = Math.max(12, Math.round(H * 0.06)), fsTitle = Math.max(10, Math.round(fsName * 0.62));
+      const fit = (s: string, fs: number) => s.slice(0, Math.max(1, Math.floor((W * 0.6) / (fs * 0.6))));
+      const nameText = fit(name, fsName), titleText = fit(title, fsTitle);
+      const style = str(l, "bar", "line"), right = str(l, "side", "left") === "right";
+      ctx.save();
+      ctx.textBaseline = "middle";
+      ctx.font = `${fsName}px ${x.font}`;
+      const nameW = Math.ceil(ctx.measureText(nameText).width);
+      ctx.font = `${fsTitle}px ${x.font}`;
+      const titleW = Math.ceil(ctx.measureText(titleText).width);
+      const pad = style === "solid" ? Math.round(fsName * 0.35) : 0;
+      const nameH = Math.round(fsName * 1.4), titleH = titleText ? Math.round(fsTitle * 1.5) : 0;
+      const ruleH = style === "none" ? 0 : Math.max(2, Math.round(fsName * 0.08));
+      const gap = ruleH ? Math.round(fsName * 0.15) : 0;
+      const blockW = Math.max(nameW + pad * 2, titleW, 1);
+      const blockH = nameH + gap + ruleH + titleH;
+      const margin = Math.round(W * 0.05);
+      // Slide from beyond the near edge: offset is the block's width plus the margin.
+      const shift = Math.round((1 - k) * (blockW + margin + 2));
+      const left = right ? W - margin - blockW + shift : margin - shift;
+      const top = Math.round(num(l, "y", 0.82) * H - blockH / 2);
+      const edge = (w: number) => (right ? left + blockW - w : left);
+      if (style === "solid") { ctx.fillStyle = p.accent; ctx.fillRect(edge(nameW + pad * 2), top, nameW + pad * 2, nameH); }
+      ctx.font = `${fsName}px ${x.font}`;
+      ctx.textAlign = "left";
+      ctx.fillStyle = style === "solid" ? p.bg : p.fg;
+      ctx.fillText(nameText, edge(nameW + pad * 2) + pad, top + nameH / 2);
+      if (ruleH) {
+        const full = Math.max(nameW + pad * 2, titleW);
+        const ruleW = Math.max(2, Math.round(full * (str(l, "drive", "level") === "level" ? 0.35 + 0.65 * Math.min(1, Math.max(0, f.amplitude)) : 1)));
+        ctx.fillStyle = p.accent;
+        ctx.fillRect(edge(ruleW), top + nameH + gap, ruleW, ruleH);
+      }
+      if (titleText) {
+        ctx.font = `${fsTitle}px ${x.font}`;
+        ctx.fillStyle = p.fg;
+        ctx.fillText(titleText, edge(titleW), top + nameH + gap + ruleH + titleH / 2);
+      }
+      ctx.restore();
+    },
+  },
+  {
+    type: "speed-lines",
+    tier: "contrib",
+    category: "motion",
+    description:
+      "manga speed lines: tapered lines running in from beyond the frame edge toward a focus point, leaving a clear centre (radial), or tapered parallel streaks at an angle with a clear band through the focus (parallel); the signal level sets how many lines show and how far they reach, and their length jitters every frame (held still with reducedFlicker)",
+    params: {
+      mode: { type: "enum", values: ["radial", "parallel"], default: "radial", desc: "radial: lines converge on the focus; parallel: streaks along `angle`" },
+      count: { type: "number", min: 8, max: 200, default: 60, desc: "lines (whole number); the signal level shows 35% to 100% of them" },
+      x: { type: "number", min: 0, max: 1, default: 0.5, desc: "focus x, as a fraction of the frame width" },
+      y: { type: "number", min: 0, max: 1, default: 0.5, desc: "focus y, as a fraction of the frame height" },
+      inner: { type: "number", min: 0, max: 0.8, default: 0.35, desc: "clear radius around the focus (radial) or half-width of the clear band (parallel), as a fraction of half the shorter frame side" },
+      angle: { type: "number", min: 0, max: 360, default: 0, desc: "direction of the parallel streaks in degrees (0 = horizontal); radial ignores it" },
+    },
+    draw(ctx, d, f, l, p, x) {
+      // Each line's angle, width, reach and rank come from a hash of (seed, line),
+      // so the set is stable; only the length jitter is per frame, and
+      // reducedFlicker drops it. Any frame renders alone.
+      const W = d.width, H = d.height;
+      const n = Math.max(8, Math.min(200, Math.round(num(l, "count", 60))));
+      const cx = num(l, "x", 0.5) * W, cy = num(l, "y", 0.5) * H;
+      const clear = num(l, "inner", 0.35) * Math.min(W, H) * 0.5;
+      const level = Math.min(1, Math.max(0, f.amplitude));
+      const share = 0.35 + 0.65 * level;
+      const line = (i: number) => { const r = mulberry32(mixSeed(x.seed, 0x5ead + i)); return [r(), r(), r(), r(), r()]; };
+      const jitter = (i: number) => (x.reducedFlicker ? 0 : mulberry32(mixSeed(mixSeed(x.seed, f.index), 0x5ead + i))() - 0.5);
+      ctx.save();
+      ctx.fillStyle = p.fg;
+      ctx.beginPath();
+      if (str(l, "mode", "radial") === "parallel") {
+        const a = (num(l, "angle", 0) * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a), vx = -uy, vy = ux;
+        // The frame's extent along and across the streaks, measured from the focus.
+        const corners = [[0, 0], [W, 0], [0, H], [W, H]].map(([qx, qy]) => [(qx - cx) * ux + (qy - cy) * uy, (qx - cx) * vx + (qy - cy) * vy]);
+        const s0 = Math.min(...corners.map((c) => c[0])) - 2, s1 = Math.max(...corners.map((c) => c[0])) + 2;
+        const o0 = Math.min(...corners.map((c) => c[1])), o1 = Math.max(...corners.map((c) => c[1]));
+        const slot = (o1 - o0) / n;
+        for (let i = 0; i < n; i++) {
+          const [jo, jw, jl, jr, js] = line(i);
+          if (jr >= share) continue;
+          const o = o0 + (i + 0.5 + 0.8 * (jo - 0.5)) * slot;
+          if (Math.abs(o) < clear) continue;
+          const span = s1 - s0;
+          const length = Math.max(2, span * (0.2 + 0.45 * jl) * (0.5 + 0.5 * level) * (1 + 0.3 * jitter(i)));
+          const start = s0 + (span - length) * js, end = start + length;
+          const half = Math.max(0.5, slot * (0.12 + 0.2 * jw));
+          ctx.moveTo(cx + ux * start + vx * (o - half), cy + uy * start + vy * (o - half));
+          ctx.lineTo(cx + ux * start + vx * (o + half), cy + uy * start + vy * (o + half));
+          ctx.lineTo(cx + ux * end + vx * o, cy + uy * end + vy * o);
+          ctx.closePath();
+        }
+      } else {
+        const far = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([qx, qy]) => Math.hypot(qx - cx, qy - cy))) + 2;
+        const room = Math.max(1, far - clear);
+        for (let i = 0; i < n; i++) {
+          const [ja, jw, jl, jr] = line(i);
+          if (jr >= share) continue;
+          const a = ((i + 0.8 * (ja - 0.5)) / n) * TAU;
+          const ux = Math.cos(a), uy = Math.sin(a);
+          // Louder lines reach closer to the clear centre.
+          const tip = Math.min(far - 1, Math.max(clear, clear + room * (0.55 * (1 - level) + 0.3 * jl + 0.15 * jitter(i) * (0.3 + 0.7 * level))));
+          const half = Math.max(0.5, ((TAU * far) / n) * (0.06 + 0.11 * jw));
+          ctx.moveTo(cx + ux * far - uy * half, cy + uy * far + ux * half);
+          ctx.lineTo(cx + ux * far + uy * half, cy + uy * far - ux * half);
+          ctx.lineTo(cx + ux * tip, cy + uy * tip);
+          ctx.closePath();
+        }
+      }
+      ctx.fill();
       ctx.restore();
     },
   },
