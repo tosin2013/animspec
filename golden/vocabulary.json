@@ -129,10 +129,15 @@
       "version": 26,
       "hash": "af70cb3c2fbd260b19079a061b2f448ed85047525eb40613f007390bb2a70021",
       "summary": "data-bars: a labelled bar chart of the caller's coords and labels, growing on a frame schedule (issue #209)"
+    },
+    {
+      "version": 27,
+      "hash": "a9e2d73879e2e79690b4bc3f6b69fea6d8eb7f55860e41b72ab19f77a59647d8",
+      "summary": "hypercube: the n-cube wireframe turning in one plane, projected with perspective (issue #210)"
     }
   ],
   "current": {
-    "version": 26,
+    "version": 27,
     "primitives": [
       {
         "type": "grid",
@@ -2111,6 +2116,89 @@
             "min": 0,
             "max": 1,
             "default": 0.7
+          }
+        }
+      },
+      {
+        "type": "hypercube",
+        "tier": "contrib",
+        "params": {
+          "dims": {
+            "type": "number",
+            "min": 3,
+            "max": 6,
+            "default": 4
+          },
+          "plane": {
+            "type": "enum",
+            "values": [
+              "xw",
+              "yw",
+              "zw",
+              "xy",
+              "xz",
+              "yz",
+              "wv"
+            ],
+            "default": "xw"
+          },
+          "speed": {
+            "type": "number",
+            "min": 0,
+            "max": 2,
+            "default": 0.25
+          },
+          "tilt": {
+            "type": "number",
+            "min": -1,
+            "max": 1,
+            "default": 0.35
+          },
+          "distance": {
+            "type": "number",
+            "min": 1.5,
+            "max": 8,
+            "default": 3
+          },
+          "size": {
+            "type": "number",
+            "min": 0.05,
+            "max": 1,
+            "default": 0.5
+          },
+          "accentNew": {
+            "type": "boolean",
+            "default": true
+          },
+          "vertices": {
+            "type": "boolean",
+            "default": true
+          },
+          "thickness": {
+            "type": "number",
+            "min": 0.5,
+            "max": 8,
+            "default": 2
+          },
+          "x": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.5
+          },
+          "drive": {
+            "type": "enum",
+            "values": [
+              "none",
+              "level"
+            ],
+            "default": "level"
           }
         }
       }

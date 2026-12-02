@@ -501,7 +501,7 @@ function fillRotatedRectSolid(ctx: CanvasRenderingContext2D, cx: number, cy: num
  * changes tier or replacement (see
  * specs/003-vocab-version-tiers/contracts/vocabulary-version.md).
  */
-export const VOCABULARY_VERSION: number = 26;
+export const VOCABULARY_VERSION: number = 27;
 
 export const PRIMITIVES: PrimitiveDef[] = [
   // ===== structure =====
@@ -3055,6 +3055,85 @@ export const PRIMITIVES: PrimitiveDef[] = [
       ctx.fillStyle = p.fg;
       if (vertical) ctx.fillRect(Math.round(ax0), Math.round(ay1), Math.round(ax1 - ax0), line);
       else ctx.fillRect(Math.round(ax0) - line, Math.round(ay0), line, Math.round(ay1 - ay0));
+      ctx.restore();
+    },
+  },
+  {
+    type: "hypercube",
+    tier: "contrib",
+    category: "geometry",
+    description:
+      "the wireframe of an n-dimensional cube (dims 3-6: 2^n vertices, n·2^(n-1) edges) turning in one axis plane by frame time, projected with perspective one dimension at a time down to 2D; edges along the highest dimension can be drawn in accent to show how the shape is built",
+    params: {
+      dims: { type: "number", min: 3, max: 6, default: 4, desc: "the cube's dimension (whole number): 3 cube, 4 tesseract, up to 6" },
+      plane: { type: "enum", values: ["xw", "yw", "zw", "xy", "xz", "yz", "wv"], default: "xw", desc: "the axis plane it turns in (axes x y z w v); an axis beyond `dims` falls back to the highest axis, and a plane that then collapses turns in the two highest axes" },
+      speed: { type: "number", min: 0, max: 2, default: 0.25, desc: "turns per second in that plane, by frame time" },
+      tilt: { type: "number", min: -1, max: 1, default: 0.35, desc: "a fixed tilt of the 3D shadow before the last projection, so it is never seen edge-on (0 = none)" },
+      distance: { type: "number", min: 1.5, max: 8, default: 3, desc: "camera distance for the perspective at each projection step (lower = stronger perspective)" },
+      size: { type: "number", min: 0.05, max: 1, default: 0.5, desc: "the shape's size, as a fraction of the frame height" },
+      accentNew: { type: "boolean", default: true, desc: "draw the edges along the highest dimension in accent" },
+      vertices: { type: "boolean", default: true, desc: "draw a dot at each vertex" },
+      thickness: { type: "number", min: 0.5, max: 8, default: 2, desc: "line width in pixels" },
+      x: { type: "number", min: 0, max: 1, default: 0.5, desc: "horizontal centre, as a fraction of the frame width" },
+      y: { type: "number", min: 0, max: 1, default: 0.5, desc: "vertical centre, as a fraction of the frame height" },
+      drive: { type: "enum", values: ["none", "level"], default: "level", desc: "level: the signal's amplitude adds up to a quarter turn to the rotation, for music; none: frame time only" },
+    },
+    draw(ctx, d, f, l, p) {
+      // A pure function of the frame: the angle comes from the frame's time and,
+      // with drive level, its amplitude. No state is kept between frames.
+      const n = Math.max(3, Math.min(6, Math.round(num(l, "dims", 4))));
+      const AXES: Record<string, [number, number]> = { xw: [0, 3], yw: [1, 3], zw: [2, 3], xy: [0, 1], xz: [0, 2], yz: [1, 2], wv: [3, 4] };
+      let [a, b] = AXES[str(l, "plane", "xw")] ?? AXES.xw;
+      a = Math.min(a, n - 1); b = Math.min(b, n - 1);
+      if (a === b) { a = n - 2; b = n - 1; }
+      const amp = Number.isFinite(f.amplitude) ? Math.min(1, Math.max(0, f.amplitude)) : 0;
+      const turns = num(l, "speed", 0.25) * (Number.isFinite(f.t) ? f.t : 0) + (str(l, "drive", "level") === "level" ? 0.25 * amp : 0);
+      const ang = TAU * turns, ca = Math.cos(ang), sa = Math.sin(ang);
+      const tilt = Math.min(1, Math.max(-1, num(l, "tilt", 0.35)));
+      const t1 = tilt * (Math.PI / 2), t2 = tilt * (Math.PI / 3), c1 = Math.cos(t1), s1 = Math.sin(t1), c2 = Math.cos(t2), s2 = Math.sin(t2);
+      const D = num(l, "distance", 3);
+      // Perspective step: the unrotated cube's near face keeps scale 1, so no step
+      // grows the shape; the denominator is floored so it never reaches zero.
+      const persp = (c: number) => (D - 1) / Math.max(0.2, D - c);
+      // A unit coordinate is 0.375 of `size` x height, so the default tesseract spans about `size` of the height.
+      const R = num(l, "size", 0.5) * d.height * 0.375;
+      const cx = num(l, "x", 0.5) * d.width, cy = num(l, "y", 0.5) * d.height;
+      const count = 1 << n;
+      const pts: Array<[number, number]> = [];
+      const c = new Array<number>(n);
+      for (let m = 0; m < count; m++) {
+        for (let k = 0; k < n; k++) c[k] = (m >> k) & 1 ? 1 : -1;
+        const u = c[a], v = c[b];
+        c[a] = u * ca - v * sa; c[b] = u * sa + v * ca;
+        // Down to 3D, one dimension at a time, highest first.
+        for (let k = n - 1; k >= 3; k--) { const s = persp(c[k]); for (let j = 0; j < k; j++) c[j] *= s; }
+        // The fixed view tilt (yz, then xz), then the last perspective step to 2D.
+        let px = c[0], py = c[1] * c1 - c[2] * s1, pz = c[1] * s1 + c[2] * c1;
+        const qx = px * c2 + pz * s2; pz = -px * s2 + pz * c2; px = qx;
+        const s = persp(pz);
+        pts.push([cx + px * s * R, cy - py * s * R]);
+      }
+      // Edges join vertices one bit apart; edges along the highest axis can go in accent.
+      const accentNew = l.accentNew !== false;
+      ctx.save();
+      ctx.lineWidth = num(l, "thickness", 2); ctx.lineCap = "round"; ctx.lineJoin = "round";
+      const stroke = (colour: string, along: (k: number) => boolean) => {
+        ctx.strokeStyle = colour; ctx.beginPath();
+        for (let m = 0; m < count; m++) for (let k = 0; k < n; k++) {
+          if ((m >> k) & 1 || !along(k)) continue;
+          const [x0, y0] = pts[m], [x1, y1] = pts[m | (1 << k)];
+          ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+        }
+        ctx.stroke();
+      };
+      stroke(p.fg, (k) => !accentNew || k !== n - 1);
+      if (accentNew) stroke(p.accent, (k) => k === n - 1);
+      if (l.vertices !== false) {
+        const r = Math.max(1.5, num(l, "thickness", 2) * 1.4);
+        ctx.fillStyle = p.fg; ctx.beginPath();
+        for (const [vx, vy] of pts) { ctx.moveTo(vx + r, vy); ctx.arc(vx, vy, r, 0, TAU); }
+        ctx.fill();
+      }
       ctx.restore();
     },
   },
