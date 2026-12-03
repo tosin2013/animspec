@@ -154,10 +154,15 @@
       "version": 31,
       "hash": "6951061ca237270df4de798cbe70026ad3e1b47f0391ac721d47d42d9aae20bd",
       "summary": "table-reveal x/w/y/h/fontSize and ellipsis cells, stat-callout captionWidth with a two-line wrap (#222); type-reveal fit none/shrink/wrap (#202); defaults reproduce every existing frame"
+    },
+    {
+      "version": 32,
+      "hash": "c947fbdab0e354480176b15c77ebfa5a0a8a1eabae8c54bce94072fa5ad4dcb4",
+      "summary": "image loop repeat/once/pingpong for sprite sheets (#173); the default reproduces every existing frame"
     }
   ],
   "current": {
-    "version": 31,
+    "version": 32,
     "primitives": [
       {
         "type": "grid",
@@ -459,6 +464,15 @@
             "min": 0,
             "max": 4095,
             "default": 0
+          },
+          "loop": {
+            "type": "enum",
+            "values": [
+              "repeat",
+              "once",
+              "pingpong"
+            ],
+            "default": "repeat"
           },
           "flip": {
             "type": "enum",
