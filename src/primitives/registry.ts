@@ -501,7 +501,7 @@ function fillRotatedRectSolid(ctx: CanvasRenderingContext2D, cx: number, cy: num
  * changes tier or replacement (see
  * specs/003-vocab-version-tiers/contracts/vocabulary-version.md).
  */
-export const VOCABULARY_VERSION: number = 28;
+export const VOCABULARY_VERSION: number = 29;
 
 export const PRIMITIVES: PrimitiveDef[] = [
   // ===== structure =====
@@ -3478,6 +3478,131 @@ export const PRIMITIVES: PrimitiveDef[] = [
         }
       }
       ctx.fill();
+      ctx.restore();
+    },
+  },
+  {
+    type: "bullet-list",
+    tier: "contrib",
+    category: "text",
+    description:
+      "a slide's bullet points: the layer's `items` split on `|` (or the frame's labels when empty), each with a marker and text wrapped within a set width, fading in one at a time on a frame schedule and then held; the newest item is drawn in accent and earlier ones can dim; lines that would pass the bottom of the frame are not drawn",
+    params: {
+      items: { type: "string", maxLen: 600, default: "", example: "first point|a second point long enough to wrap onto another line|third", desc: "the bullets, separated by |, at most 8 (each trimmed, empty ones dropped); empty means the frame's labels, one item each" },
+      marker: { type: "enum", values: ["dot", "dash", "number", "check", "none"], default: "dot", desc: "the marker before each item: dot, dash, number (1., 2., ...), a drawn check mark, or none" },
+      startFrame: { type: "number", min: 0, max: 100000, default: 0, desc: "frame the first item starts to appear" },
+      framesPerItem: { type: "number", min: 1, max: 600, default: 30, desc: "frames between one item starting to appear and the next" },
+      fadeFrames: { type: "number", min: 1, max: 60, default: 8, desc: "frames an item takes to fade in (1 = appears at once)" },
+      past: { type: "enum", values: ["keep", "dim"], default: "keep", desc: "earlier items once a newer one appears: keep them in fg, or dim them to 45% fg" },
+      fontSize: { type: "number", min: 12, max: 96, default: 36, desc: "font size in px at 1080p, scaled with the frame height" },
+      lineGap: { type: "number", min: 1, max: 3, default: 1.5, desc: "line height as a multiple of the font size" },
+      x: { type: "number", min: 0, max: 1, default: 0.1, desc: "the block's left edge, as a fraction of the frame width" },
+      y: { type: "number", min: 0, max: 1, default: 0.3, desc: "the block's top edge, as a fraction of the frame height" },
+      w: { type: "number", min: 0.1, max: 0.9, default: 0.8, desc: "wrap width (marker included), as a fraction of the frame width; never past the frame's right edge" },
+      drive: { type: "enum", values: ["level", "none"], default: "level", desc: "level: the newest item's marker grows with the signal level; none: fixed markers" },
+    },
+    draw(ctx, d, f, l, p, x) {
+      // Items from the layer or the frame's labels; the reveal is a closed form
+      // of the frame index, and the whole block is laid out for every item, so
+      // nothing moves as items appear. Items only fade in: no large area toggles.
+      const W = d.width, H = d.height;
+      const clean = (s: unknown) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "");
+      const own = str(l, "items", "");
+      const source: unknown[] = own.trim() ? own.split("|") : f.labels && f.labels.length > 0 ? f.labels : [x.text ?? ""];
+      const items = source.map(clean).filter(Boolean).slice(0, 8);
+      const n = items.length;
+      if (n === 0) return;
+      const start = num(l, "startFrame", 0);
+      const fpi = Math.max(1, num(l, "framesPerItem", 30));
+      const fade = Math.max(1, Math.round(num(l, "fadeFrames", 8)));
+      const since = f.index - start;
+      if (since < 0) return;
+      const shown = Math.min(n, Math.floor(since / fpi) + 1);
+      const newest = shown - 1;
+
+      const fs = Math.max(4, Math.round((Math.max(12, Math.min(96, num(l, "fontSize", 36))) * H) / 1080));
+      const lh = fs * Math.max(1, Math.min(3, num(l, "lineGap", 1.5)));
+      const itemGap = fs * 0.5;
+      const x0 = num(l, "x", 0.1) * W, y0 = num(l, "y", 0.3) * H;
+      const boxW = Math.min(num(l, "w", 0.8) * W, W - x0);
+      const marker = str(l, "marker", "dot");
+      const dim = str(l, "past", "keep") === "dim";
+      ctx.save();
+      ctx.font = `${fs}px ${x.font}`;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      const markW = marker === "none" ? 0 : marker === "number" ? ctx.measureText(`${n}.`).width + fs * 0.5 : fs * 1.1;
+      const textW = boxW - markW;
+      if (textW < fs) { ctx.restore(); return; }
+
+      // Greedy word wrap; a word wider than the line is broken by characters.
+      const wrap = (s: string): string[] => {
+        const lines: string[] = [];
+        let cur = "";
+        for (const word of s.split(" ")) {
+          const test = cur ? `${cur} ${word}` : word;
+          if (ctx.measureText(test).width <= textW) { cur = test; continue; }
+          if (cur) lines.push(cur);
+          let piece = "";
+          for (const ch of word) {
+            if (piece && ctx.measureText(piece + ch).width > textW) { lines.push(piece); piece = ""; }
+            piece += ch;
+          }
+          cur = piece;
+        }
+        if (cur) lines.push(cur);
+        return lines;
+      };
+
+      const grow = str(l, "drive", "level") === "level" ? 0.55 + 0.45 * Math.min(1, Math.max(0, f.amplitude)) : 1;
+      let top = y0;
+      for (let i = 0; i < n; i++) {
+        const lines = wrap(items[i]);
+        const alpha = i < shown ? Math.min(1, (since - i * fpi + 1) / fade) * (dim && i < newest ? 0.45 : 1) : 0;
+        const colour = i === newest ? p.accent : p.fg;
+        let fits = true;
+        for (let j = 0; j < lines.length; j++) {
+          // Stop rather than overflow: a line that would pass the bottom is not drawn, nor anything after it.
+          if (top + lh > H + 1e-6) { fits = false; break; }
+          const cy = top + lh / 2;
+          if (alpha > 0) {
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = colour;
+            ctx.strokeStyle = colour;
+            if (j === 0 && marker !== "none") {
+              const m = i === newest ? grow : 1;
+              if (marker === "dot") {
+                ctx.beginPath();
+                ctx.arc(x0 + fs * 0.3, cy, Math.max(0.75, fs * 0.16 * m), 0, TAU);
+                ctx.fill();
+              } else if (marker === "dash") {
+                const dh = Math.max(1, fs * 0.1);
+                ctx.fillRect(x0, cy - dh / 2, Math.max(1, fs * 0.6 * m), dh);
+              } else if (marker === "check") {
+                const b = fs * 0.6 * m;
+                ctx.lineWidth = Math.max(1, fs * 0.12);
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                ctx.beginPath();
+                ctx.moveTo(x0, cy);
+                ctx.lineTo(x0 + b * 0.35, cy + b * 0.35);
+                ctx.lineTo(x0 + b, cy - b * 0.45);
+                ctx.stroke();
+              } else {
+                ctx.font = `${Math.max(4, Math.round(fs * m))}px ${x.font}`;
+                ctx.textAlign = "right";
+                ctx.fillText(`${i + 1}.`, x0 + markW - fs * 0.5, cy);
+                ctx.font = `${fs}px ${x.font}`;
+                ctx.textAlign = "left";
+              }
+            }
+            ctx.fillText(lines[j], x0 + markW, cy);
+          }
+          top += lh;
+        }
+        if (!fits) break;
+        top += itemGap;
+      }
       ctx.restore();
     },
   },
