@@ -149,10 +149,15 @@
       "version": 30,
       "hash": "62ba81623cfc44232931b045570e893bf93beb22502b31a3c70fc9fe5ddc72ac",
       "summary": "new contrib primitives code-block (issue #218) and pie (issue #219); caption gains labelIndex (issue #217), default -1 unchanged"
+    },
+    {
+      "version": 31,
+      "hash": "6951061ca237270df4de798cbe70026ad3e1b47f0391ac721d47d42d9aae20bd",
+      "summary": "table-reveal x/w/y/h/fontSize and ellipsis cells, stat-callout captionWidth with a two-line wrap (#222); type-reveal fit none/shrink/wrap (#202); defaults reproduce every existing frame"
     }
   ],
   "current": {
-    "version": 30,
+    "version": 31,
     "primitives": [
       {
         "type": "grid",
@@ -1773,6 +1778,15 @@
             "min": 0,
             "max": 1,
             "default": 0.8
+          },
+          "fit": {
+            "type": "enum",
+            "values": [
+              "none",
+              "shrink",
+              "wrap"
+            ],
+            "default": "none"
           }
         }
       },
@@ -2261,6 +2275,12 @@
               "none"
             ],
             "default": "level"
+          },
+          "captionWidth": {
+            "type": "number",
+            "min": 0.2,
+            "max": 1,
+            "default": 0.88
           }
         }
       },
@@ -2339,6 +2359,36 @@
               "none"
             ],
             "default": "level"
+          },
+          "x": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.08
+          },
+          "w": {
+            "type": "number",
+            "min": 0.1,
+            "max": 1,
+            "default": 0.84
+          },
+          "y": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.5
+          },
+          "h": {
+            "type": "number",
+            "min": 0.1,
+            "max": 1,
+            "default": 0.84
+          },
+          "fontSize": {
+            "type": "number",
+            "min": 0,
+            "max": 96,
+            "default": 0
           }
         }
       },
