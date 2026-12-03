@@ -1,7 +1,7 @@
 # animspec User Guide
 
-**Version:** 0.14.0
-**Last Updated:** 2026-12-02
+**Version:** 0.15.0
+**Last Updated:** 2026-12-03
 **Audience:** developers who render deterministic animation from Node.js
 
 ---
@@ -1008,6 +1008,7 @@ The full list of changes in each release is in [CHANGELOG.md](https://github.com
 | 0.8.2 | 2026-10-28 | Reporting fixes: layers past 12 are reported (#155); the CLI prints the validator's errors and gains `--strict` (#154); the asset-id rule is stated; `type-reveal`'s wrap box is documented and reported off-frame (#156); `decodeSignalTrack` accepts raw file bytes (#157) |
 | 0.9.0 | 2026-10-28 | Vocabulary 19: `pixelMode` (whole-pixel, palette-exact `bars`, `hbars`, `rings`, `emitter`, `particles` and `image`, and rounded camera offsets; #111, #159) `tone2` on `bars` and `rings` (#158); the `versus-bars` and `hud-score` arcade HUD and the CPS II and tate style profiles (#105, #106); the `ticker` primitive (#139) |
 | 0.10.0 | 2026-10-28 | Vocabulary 22: palette profiles `gameboy-dmg` and `genesis` (#102, #104), `dither` `matrix: "2"`, `tetris` in pixel mode; the `fighter` character with `sprite` `pose` and `variant`; the `line-chart` primitive (#133); Game Boy, Genesis and horizontal arcade style profiles |
+| 0.15.0 | 2026-12-03 | Vocabulary 29: `bullet-list`, slide bullets that build one at a time (#216); animspec-author 2.6 |
 | 0.14.0 | 2026-12-02 | Vocabulary 28: `data-bars`, `hypercube`, `stat-callout`, `timeline`, `table-reveal`, `lower-third` and `speed-lines` (#209, #210, #135, #136, #137, #138, #142) |
 | 0.13.0 | 2026-12-01 | Vocabulary 25: placed, sized and seamless `grid`s with a 15-colour palette; x/y on the centred primitives and `led`; `rings` radius and period; `emitter` colour and point |
 | 0.12.0 | 2026-11-23 | Vocabulary 24: stickman `bow` and `spin`, `x` from -0.5 to 1.5 for walk-ins; render manifest `fps`, `specSha256` and `signalSha256`; vocabulary Params tables; the header is checked against the package version |
@@ -1022,6 +1023,6 @@ The full list of changes in each release is in [CHANGELOG.md](https://github.com
 
 Package versions map to vocabulary versions like this: **0.1.4 → vocab 3, 0.2.0/0.2.1 →
 vocab 8, 0.3.0 → vocab 11, 0.4.0 → vocab 12, 0.5.0 → vocab 12, 0.6.0 → vocab 13, 0.7.0 → vocab 14, 0.8.0 → vocab 16, 0.8.1 → vocab 16, 0.8.2 → vocab 16, 0.9.0 → vocab 19,
-0.10.0 → vocab 22, 0.11.0 → vocab 23, 0.12.0 → vocab 24, 0.13.0 → vocab 25, 0.14.0 → vocab 28**. A render manifest that records the package version therefore
+0.10.0 → vocab 22, 0.11.0 → vocab 23, 0.12.0 → vocab 24, 0.13.0 → vocab 25, 0.14.0 → vocab 28, 0.15.0 → vocab 29**. A render manifest that records the package version therefore
 also pins the vocabulary it was drawn with; `VOCABULARY_VERSION` is still exported
 separately and remains the authority for spec validation.
