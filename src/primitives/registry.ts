@@ -501,7 +501,7 @@ function fillRotatedRectSolid(ctx: CanvasRenderingContext2D, cx: number, cy: num
  * changes tier or replacement (see
  * specs/003-vocab-version-tiers/contracts/vocabulary-version.md).
  */
-export const VOCABULARY_VERSION: number = 29;
+export const VOCABULARY_VERSION: number = 30;
 
 export const PRIMITIVES: PrimitiveDef[] = [
   // ===== structure =====
@@ -1331,9 +1331,14 @@ export const PRIMITIVES: PrimitiveDef[] = [
       position: { type: "enum", values: ["bottom", "top", "center"], default: "bottom", desc: "where the caption block sits" },
       maxLines: { type: "number", min: 1, max: 3, default: 3, desc: "most lines to show" },
       margin: { type: "number", min: 0, max: 4, default: 1, desc: "distance of the text from the top or bottom edge, in font-heights (no effect at center)" },
+      labelIndex: { type: "number", min: -1, max: 31, default: -1, desc: "-1: the active text/label; 0 or more: the frame's labels[labelIndex] (nothing when it is missing), so a caption can share a frame with label-driven data" },
     },
-    draw(ctx, d, _f, l, p, x) {
-      const raw = (x.text ?? "").replace(/\s+/g, " ").trim();
+    draw(ctx, d, f, l, p, x) {
+      // labelIndex -1 is the original source (the active caption or label), so
+      // every existing caption renders exactly as before.
+      const li = Math.round(num(l, "labelIndex", -1));
+      const chosen = li < 0 ? x.text : f.labels?.[li];
+      const raw = (typeof chosen === "string" ? chosen : "").replace(/\s+/g, " ").trim();
       if (!raw) return;
       const text = str(l, "case", "upper") === "asis" ? raw : raw.toUpperCase();
       const box = str(l, "box", "solid");
@@ -3602,6 +3607,240 @@ export const PRIMITIVES: PrimitiveDef[] = [
         }
         if (!fits) break;
         top += itemGap;
+      }
+      ctx.restore();
+    },
+  },
+  {
+    type: "code-block",
+    tier: "contrib",
+    category: "text",
+    description:
+      "a block of monospaced code: the layer's `code` split into lines on \\n (or the frame's labels, one line each, when empty), revealed one line at a time on a frame schedule or all at once, with an optional line-number gutter and one line or a range marked by an accent bar and tint; lines never wrap: a long line is clipped with … at the block's width, and lines past the frame's bottom are not drawn",
+    params: {
+      code: { type: "string", maxLen: 1200, default: "", example: "function add(a, b) {\\n  return a + b;\\n}\\n\\nconst total = add(2, 3) + aVeryLongIdentifierThatRunsPastTheRightEdgeOfTheBlock;", desc: "the code, lines separated by \\n (in JSON write \\\\n: validation turns real line breaks into spaces), at most 24 lines, a tab drawn as 4 spaces; empty means the frame's labels, one line each" },
+      startFrame: { type: "number", min: 0, max: 100000, default: 0, desc: "frame on which the first line appears" },
+      framesPerLine: { type: "number", min: 0, max: 600, default: 6, desc: "frames between one line appearing and the next; 0 shows every line at once" },
+      highlight: { type: "number", min: -1, max: 23, default: -1, desc: "the line (from 0) marked with an accent bar and tint; -1 for none" },
+      highlightTo: { type: "number", min: -1, max: 23, default: -1, desc: "the last line of a highlighted range (from 0); -1 or below `highlight` marks one line" },
+      gutter: { type: "boolean", default: true, desc: "draw line numbers in a dim gutter" },
+      fontSize: { type: "number", min: 10, max: 64, default: 26, desc: "font size in px at 1080p, scaled with the frame height" },
+      x: { type: "number", min: 0, max: 1, default: 0.08, desc: "the block's left edge, as a fraction of the frame width" },
+      y: { type: "number", min: 0, max: 1, default: 0.25, desc: "the block's top edge, as a fraction of the frame height" },
+      w: { type: "number", min: 0.2, max: 0.95, default: 0.84, desc: "the block's width, as a fraction of the frame width (never past the right edge); longer lines are clipped with …" },
+      drive: { type: "enum", values: ["level", "none"], default: "level", desc: "level: the highlight's tint follows the signal level; none: a fixed tint" },
+    },
+    draw(ctx, d, f, l, p, x) {
+      // Lines from the layer or the frame's labels; the reveal is a closed form
+      // of the frame index. Lines appear whole and only the highlight's faint
+      // tint follows the level, so no large area toggles.
+      const W = d.width, H = d.height;
+      const own = str(l, "code", "");
+      let lines: string[];
+      if (own.trim()) {
+        // Real line breaks only reach here from an unvalidated layer; the
+        // validator turns them into spaces, so saved specs use the two characters \n.
+        lines = own.split(/\r\n|\r|\n|\\n/);
+        if (lines.length > 1 && lines[lines.length - 1].trim() === "") lines.pop();
+      } else {
+        const source: unknown[] = f.labels && f.labels.length > 0 ? f.labels : [x.text ?? ""];
+        lines = source.map((s) => (typeof s === "string" ? s.replace(/[\r\n]+/g, " ") : ""));
+      }
+      lines = lines.slice(0, 24).map((s) => s.replace(/\t/g, "    ").replace(/\s+$/, ""));
+      const n = lines.length;
+      if (!lines.some((s) => s !== "")) return;
+      const start = num(l, "startFrame", 0);
+      const fpl = Math.max(0, Math.round(num(l, "framesPerLine", 6)));
+      const since = f.index - start;
+      if (since < 0) return;
+      const shown = fpl === 0 ? n : Math.min(n, Math.floor(since / fpl) + 1);
+
+      const fs = Math.max(4, Math.round((Math.max(10, Math.min(64, num(l, "fontSize", 26))) * H) / 1080));
+      const lh = Math.max(1, Math.round(fs * 1.4));
+      const x0 = Math.round(num(l, "x", 0.08) * W), y0 = Math.round(num(l, "y", 0.25) * H);
+      const bw = Math.min(num(l, "w", 0.84) * W, W - x0);
+      ctx.save();
+      ctx.font = `${fs}px ${x.font}`;
+      ctx.textBaseline = "middle";
+      const cw = ctx.measureText("0").width;
+      const barW = Math.max(2, Math.round(fs * 0.18));
+      const digits = String(n).length;
+      const gutter = l.gutter !== false;
+      const numRight = x0 + barW + fs * 0.3 + digits * cw;
+      const tx = gutter ? numRight + cw * 1.5 : x0 + barW + fs * 0.4;
+      const textW = x0 + bw - tx - fs * 0.2;
+      if (textW < cw) { ctx.restore(); return; }
+      const ell = "…";
+      const fit = (s: string): string => {
+        if (ctx.measureText(s).width <= textW) return s;
+        let k = Math.max(0, Math.floor((textW - ctx.measureText(ell).width) / cw));
+        while (k > 0 && ctx.measureText(s.slice(0, k) + ell).width > textW) k--;
+        return s.slice(0, k).replace(/\s+$/, "") + ell;
+      };
+
+      const h0 = Math.round(num(l, "highlight", -1));
+      const hTo = Math.round(num(l, "highlightTo", -1));
+      const h1 = hTo >= h0 ? hTo : h0;
+      const tint = str(l, "drive", "level") === "level" ? 0.1 + 0.18 * Math.min(1, Math.max(0, f.amplitude)) : 0.2;
+      for (let i = 0; i < shown; i++) {
+        const top = y0 + i * lh;
+        // Stop rather than overflow: a line that would pass the bottom is not drawn, nor anything after it.
+        if (top + lh > H) break;
+        const cy = top + lh / 2;
+        const marked = h0 >= 0 && i >= h0 && i <= h1;
+        if (marked) {
+          ctx.fillStyle = p.accent;
+          ctx.globalAlpha = tint;
+          ctx.fillRect(x0, top, Math.round(bw), lh);
+          ctx.globalAlpha = 1;
+          ctx.fillRect(x0, top, barW, lh);
+        }
+        if (gutter) {
+          ctx.textAlign = "right";
+          ctx.fillStyle = marked ? p.accent : p.fg;
+          ctx.globalAlpha = marked ? 1 : 0.45;
+          ctx.fillText(String(i + 1), numRight, cy);
+          ctx.globalAlpha = 1;
+        }
+        if (lines[i] !== "") {
+          ctx.textAlign = "left";
+          ctx.fillStyle = p.fg;
+          ctx.fillText(fit(lines[i]), tx, cy);
+        }
+      }
+      ctx.restore();
+    },
+  },
+  {
+    type: "pie",
+    tier: "contrib",
+    category: "structure",
+    description:
+      "a pie or donut of the caller's shares: slice i's size is frame coord i's y (any non-negative numbers, divided by their total; the spectrum when the frame has no coords), named by labels[i] with its percentage; the slices sweep in clockwise from 12 o'clock over a frame schedule, foreground in alternating tints with background gaps; one `highlight` slice in accent, pulled out from the centre; a zero total draws only a faint outline",
+    params: {
+      count: { type: "number", min: 1, max: 12, default: 5, desc: "slices read from coords[0..count-1] and labels[0..count-1] (fewer when the frame has fewer coords)" },
+      hole: { type: "number", min: 0, max: 0.8, default: 0, desc: "0 is a pie; above 0 is a donut whose hole is this fraction of the radius" },
+      startFrame: { type: "number", min: 0, max: 100000, default: 0, desc: "frame on which the sweep starts" },
+      sweepFrames: { type: "number", min: 1, max: 240, default: 30, desc: "frames the sweep from 12 o'clock round to the full circle takes" },
+      highlight: { type: "number", min: -1, max: 11, default: -1, desc: "index of the slice drawn in accent (from 0); -1 for none" },
+      pull: { type: "number", min: 0, max: 0.15, default: 0.04, desc: "how far the highlighted slice moves out along its middle, as a fraction of the diameter" },
+      labels: { type: "boolean", default: true, desc: "draw labels[i] and the slice's percentage beside each slice, once the sweep passes its middle" },
+      x: { type: "number", min: 0, max: 1, default: 0.5, desc: "the centre's horizontal position, as a fraction of the frame width" },
+      y: { type: "number", min: 0, max: 1, default: 0.55, desc: "the centre's vertical position, as a fraction of the frame height" },
+      size: { type: "number", min: 0.1, max: 0.9, default: 0.5, desc: "the diameter, as a fraction of the frame height" },
+      drive: { type: "enum", values: ["level", "none"], default: "level", desc: "level: the highlighted slice's pull follows the signal level (from 35% to its full value); none: a fixed pull" },
+    },
+    draw(ctx, d, f, l, p, x) {
+      // Shares from the frame only (no state across frames): coords' y in
+      // order, else the spectrum sampled at `count` points, as data-bars does.
+      const W = d.width, H = d.height;
+      const want = Math.max(1, Math.min(12, Math.round(num(l, "count", 5))));
+      const coords = f.coords && f.coords.length > 0 ? f.coords : null;
+      const spec = f.spectrum;
+      const n = coords ? Math.min(want, coords.length) : want;
+      if (!coords && spec.length === 0) return;
+      const pos = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+      const values = Array.from({ length: n }, (_, i) =>
+        coords ? pos(coords[i]?.y) : pos(spec[n === 1 ? 0 : Math.round((i * (spec.length - 1)) / (n - 1))]));
+      const total = values.reduce((a, v) => a + v, 0);
+
+      const cx = num(l, "x", 0.5) * W, cy = num(l, "y", 0.55) * H;
+      const R = (num(l, "size", 0.5) * H) / 2;
+      if (R < 1) return;
+      const inner = Math.min(0.8, Math.max(0, num(l, "hole", 0))) * R;
+      const line = Math.max(1, Math.round(H / 360));
+      ctx.save();
+      if (!(total > 0)) {
+        // Nothing to share: a faint outline keeps the chart's place.
+        ctx.globalAlpha = 0.25;
+        ctx.strokeStyle = p.fg;
+        ctx.lineWidth = line;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, TAU);
+        if (inner > 0) { ctx.moveTo(cx + inner, cy); ctx.arc(cx, cy, inner, 0, TAU); }
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      // The sweep: a closed form of the frame index, eased out, clockwise from 12 o'clock.
+      const since = f.index - num(l, "startFrame", 0);
+      if (since < 0) { ctx.restore(); return; }
+      const t = Math.min(1, (since + 1) / Math.max(1, num(l, "sweepFrames", 30)));
+      const swept = (1 - (1 - t) ** 3) * TAU;
+      const top = -Math.PI / 2;
+      const hi = Math.round(num(l, "highlight", -1));
+      const amp = Math.min(1, Math.max(0, f.amplitude));
+      const pullAmt = num(l, "pull", 0.04) * 2 * R * (str(l, "drive", "level") === "level" ? 0.35 + 0.65 * amp : 1);
+      const gap = Math.max(1, R * 0.03);
+      const slices = values.map((v, i) => ({ i, share: v / total, a0: 0, a1: 0 }));
+      let acc = 0;
+      for (const s of slices) { s.a0 = acc * TAU; acc += s.share; s.a1 = Math.min(1, acc) * TAU; }
+      const offset = (s: { i: number; a0: number; a1: number }) => {
+        const off = s.i === hi ? pullAmt : 0;
+        const mid = top + (s.a0 + s.a1) / 2;
+        return { ox: cx + Math.cos(mid) * off, oy: cy + Math.sin(mid) * off, off, mid };
+      };
+
+      // Slices: fg at alternating tints, each outlined in bg so neighbours read
+      // apart in black and white; the highlight last, in accent, pulled out.
+      const order = [...slices.filter((s) => s.i !== hi), ...slices.filter((s) => s.i === hi)];
+      for (const s of order) {
+        const end = Math.min(s.a1, swept);
+        if (s.share <= 0 || end <= s.a0) continue;
+        const { ox, oy } = offset(s);
+        ctx.beginPath();
+        if (s.a1 - s.a0 >= TAU - 1e-9 && end >= s.a1) {
+          ctx.arc(ox, oy, R, 0, TAU);
+          if (inner > 0) { ctx.moveTo(ox + inner, oy); ctx.arc(ox, oy, inner, TAU, 0, true); }
+        } else if (inner > 0) {
+          ctx.arc(ox, oy, R, top + s.a0, top + end);
+          ctx.arc(ox, oy, inner, top + end, top + s.a0, true);
+          ctx.closePath();
+        } else {
+          ctx.moveTo(ox, oy);
+          ctx.arc(ox, oy, R, top + s.a0, top + end);
+          ctx.closePath();
+        }
+        ctx.globalAlpha = s.i === hi ? 1 : s.i % 2 === 0 ? 1 : 0.55;
+        ctx.fillStyle = s.i === hi ? p.accent : p.fg;
+        ctx.fill("evenodd");
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = p.bg;
+        ctx.lineWidth = gap;
+        ctx.lineJoin = "round";
+        ctx.stroke();
+      }
+
+      // Labels: the name and its percentage beside each slice whose middle the sweep has passed.
+      if (l.labels !== false) {
+        const fs = Math.max(8, Math.round(H * 0.028));
+        ctx.font = `${fs}px ${x.font}`;
+        const ell = "…";
+        const fit = (s: string, room: number): string => {
+          if (ctx.measureText(s).width <= room) return s;
+          let k = Math.min(s.length, Math.max(0, Math.floor((room - ctx.measureText(ell).width) / ctx.measureText("0").width)));
+          while (k > 0 && ctx.measureText(s.slice(0, k) + ell).width > room) k--;
+          return k > 0 ? s.slice(0, k).replace(/\s+$/, "") + ell : "";
+        };
+        for (const s of slices) {
+          if (s.share <= 0 || swept < (s.a0 + s.a1) / 2) continue;
+          const raw = f.labels?.[s.i];
+          const name = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
+          const pct = `${Math.round(s.share * 100)}%`;
+          const { off, mid } = offset(s);
+          const r = R + off + gap + fs * 0.5;
+          const c = Math.cos(mid), sn = Math.sin(mid);
+          const lx = cx + c * r, ly = cy + sn * r;
+          const align = c > 0.25 ? "left" : c < -0.25 ? "right" : "center";
+          ctx.textAlign = align;
+          ctx.textBaseline = align !== "center" ? "middle" : sn < 0 ? "bottom" : "top";
+          const room = align === "left" ? W - lx - 2 : align === "right" ? lx - 2 : 2 * Math.min(lx, W - lx) - 4;
+          const text = fit(name ? `${name} ${pct}` : pct, room);
+          if (!text) continue;
+          ctx.fillStyle = s.i === hi ? p.accent : p.fg;
+          ctx.fillText(text, lx, ly);
+        }
       }
       ctx.restore();
     },

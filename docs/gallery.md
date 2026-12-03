@@ -7,7 +7,7 @@ same fixed seed while the signal sweeps quiet to loud and back. The
 [vocabulary page](/vocabulary) carries the full param tables: each card here
 is a picture and a name, the vocabulary is the reference.
 
-Vocabulary version 29 · 53 primitives ·
+Vocabulary version 30 · 55 primitives ·
 rendered with `npm run loops:generate`
 
 <div class="cards">
@@ -433,6 +433,22 @@ rendered with `npm run loops:generate`
       <h3>bullet-list<span class="tier">contrib</span></h3>
       <p>a slide's bullet points: the layer's `items` split on `|` (or the frame's labels when empty), each with a marker and text wrapped within a set width, fading in one at a time on a frame schedule and then held; the newest item is drawn in accent and earlier ones can dim; lines that would pass the bottom of the frame are not drawn</p>
       <p class="meta">text · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/loops/code-block.gif" alt="code-block: a block of monospaced code: the layer's `code` split into lines on \n (or the frame's labels, one line each, when empty), revealed one line at a time on a frame schedule or all at once, with an optional line-number gutter and one line or a range marked by an accent bar and tint; lines never wrap: a long line is clipped with … at the block's width, and lines past the frame's bottom are not drawn" loading="lazy">
+    <figcaption>
+      <h3>code-block<span class="tier">contrib</span></h3>
+      <p>a block of monospaced code: the layer's `code` split into lines on \n (or the frame's labels, one line each, when empty), revealed one line at a time on a frame schedule or all at once, with an optional line-number gutter and one line or a range marked by an accent bar and tint; lines never wrap: a long line is clipped with … at the block's width, and lines past the frame's bottom are not drawn</p>
+      <p class="meta">text · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/loops/pie.gif" alt="pie: a pie or donut of the caller's shares: slice i's size is frame coord i's y (any non-negative numbers, divided by their total; the spectrum when the frame has no coords), named by labels[i] with its percentage; the slices sweep in clockwise from 12 o'clock over a frame schedule, foreground in alternating tints with background gaps; one `highlight` slice in accent, pulled out from the centre; a zero total draws only a faint outline" loading="lazy">
+    <figcaption>
+      <h3>pie<span class="tier">contrib</span></h3>
+      <p>a pie or donut of the caller's shares: slice i's size is frame coord i's y (any non-negative numbers, divided by their total; the spectrum when the frame has no coords), named by labels[i] with its percentage; the slices sweep in clockwise from 12 o'clock over a frame schedule, foreground in alternating tints with background gaps; one `highlight` slice in accent, pulled out from the centre; a zero total draws only a faint outline</p>
+      <p class="meta">structure · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
     </figcaption>
   </figure>
 </div>

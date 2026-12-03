@@ -144,10 +144,15 @@
       "version": 29,
       "hash": "75e3e00457410a009a9076d551ce3335f5bf664cd0b22398fba215253f13d466",
       "summary": "bullet-list: a slide's bullet points with markers and wrapped text, fading in one at a time with the newest in accent (issue #216)"
+    },
+    {
+      "version": 30,
+      "hash": "62ba81623cfc44232931b045570e893bf93beb22502b31a3c70fc9fe5ddc72ac",
+      "summary": "new contrib primitives code-block (issue #218) and pie (issue #219); caption gains labelIndex (issue #217), default -1 unchanged"
     }
   ],
   "current": {
-    "version": 29,
+    "version": 30,
     "primitives": [
       {
         "type": "grid",
@@ -977,6 +982,12 @@
             "min": 0,
             "max": 4,
             "default": 1
+          },
+          "labelIndex": {
+            "type": "number",
+            "min": -1,
+            "max": 31,
+            "default": -1
           }
         }
       },
@@ -2493,6 +2504,149 @@
             "min": 0.1,
             "max": 0.9,
             "default": 0.8
+          },
+          "drive": {
+            "type": "enum",
+            "values": [
+              "level",
+              "none"
+            ],
+            "default": "level"
+          }
+        }
+      },
+      {
+        "type": "code-block",
+        "tier": "contrib",
+        "params": {
+          "code": {
+            "type": "string",
+            "maxLen": 1200,
+            "default": ""
+          },
+          "startFrame": {
+            "type": "number",
+            "min": 0,
+            "max": 100000,
+            "default": 0
+          },
+          "framesPerLine": {
+            "type": "number",
+            "min": 0,
+            "max": 600,
+            "default": 6
+          },
+          "highlight": {
+            "type": "number",
+            "min": -1,
+            "max": 23,
+            "default": -1
+          },
+          "highlightTo": {
+            "type": "number",
+            "min": -1,
+            "max": 23,
+            "default": -1
+          },
+          "gutter": {
+            "type": "boolean",
+            "default": true
+          },
+          "fontSize": {
+            "type": "number",
+            "min": 10,
+            "max": 64,
+            "default": 26
+          },
+          "x": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.08
+          },
+          "y": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.25
+          },
+          "w": {
+            "type": "number",
+            "min": 0.2,
+            "max": 0.95,
+            "default": 0.84
+          },
+          "drive": {
+            "type": "enum",
+            "values": [
+              "level",
+              "none"
+            ],
+            "default": "level"
+          }
+        }
+      },
+      {
+        "type": "pie",
+        "tier": "contrib",
+        "params": {
+          "count": {
+            "type": "number",
+            "min": 1,
+            "max": 12,
+            "default": 5
+          },
+          "hole": {
+            "type": "number",
+            "min": 0,
+            "max": 0.8,
+            "default": 0
+          },
+          "startFrame": {
+            "type": "number",
+            "min": 0,
+            "max": 100000,
+            "default": 0
+          },
+          "sweepFrames": {
+            "type": "number",
+            "min": 1,
+            "max": 240,
+            "default": 30
+          },
+          "highlight": {
+            "type": "number",
+            "min": -1,
+            "max": 11,
+            "default": -1
+          },
+          "pull": {
+            "type": "number",
+            "min": 0,
+            "max": 0.15,
+            "default": 0.04
+          },
+          "labels": {
+            "type": "boolean",
+            "default": true
+          },
+          "x": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.55
+          },
+          "size": {
+            "type": "number",
+            "min": 0.1,
+            "max": 0.9,
+            "default": 0.5
           },
           "drive": {
             "type": "enum",
