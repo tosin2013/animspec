@@ -1,0 +1,19 @@
+# DIAGNOSTIC ONLY (draft PR, never merged): times the palette-art composition case on x64 under five conditions.
+name: diag-palette
+on: pull_request
+jobs:
+  diag:
+    if: github.head_ref == 'diag/palette-x64'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: |
+          for v in "" "--skip=code-block" "--skip=pie" "--skip=code-block,pie" "--no-gates"; do
+            for i in 1 2; do npx tsx scripts/diag-palette.ts $v 2>&1 | grep DIAG; done
+          done
