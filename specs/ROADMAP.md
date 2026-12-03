@@ -54,7 +54,7 @@ when it passes the new-primitive rule and the gates; the count follows from that
 | 030 | [Stickman, the default avatar](030-stickman-avatar/spec.md): a core `stickman` primitive with 15 actions, targets, speech, coords-driven moves, single-layer crowds and six styles; in the data-viz, minimal and arcade kits; presenter, fight and dance showcase loops | 0.11.0 | Shipped in 0.11.0 | Now |
 | 031 | [Stickman spin, bow and off-frame position](031-stickman-spin-bow/spec.md) (#179, #182): `bow` and `spin` actions; `x` from -0.5 to 1.5 for walk-ins; extends 030 | 0.12.0 | Shipped in 0.12.0 | Now |
 | 032 | [Place anything](032-place-anything/spec.md) (#205, #204, #197, #172, #195, #198): placed and sized `grid`s with `gap` and a 15-colour palette; x/y on the centred primitives and `led`; `rings` radius and period; `emitter` colour and point | 0.13.0 | Shipped in 0.13.0 | Now |
-| — | Primitive batches, one spec per category (numbered when written) | M2 | Started: 7 primitives through accepted proposals in 0.14.0 (#209, #210, #135, #136, #137, #138, #142) | Once outside contributions can start |
+| — | Primitive batches, one spec per category (numbered when written) | M2 | Started: 7 primitives through accepted proposals in 0.14.0 (#209, #210, #135, #136, #137, #138, #142); `bullet-list` in 0.15.0 (#216) | Once outside contributions can start |
 | later | Kit re-tuning and spec format v1.0 freeze | M3 | Not started | After the 50-primitive LLM evaluation |
 
 ### Notes on each

@@ -6,6 +6,20 @@ package version ships is listed because a render manifest that records the packa
 also pins the vocabulary it was drawn with. Intended changes to the reference frames are
 logged separately in [golden/CHANGES.md](golden/CHANGES.md).
 
+## 0.15.0 — 2026-12-03 (vocabulary 29)
+
+Bullet points that build: `bullet-list` draws a slide's points one at a time, wrapped within the slide, the newest in
+the accent colour. No existing reference frame moved, and every existing spec renders as it did in 0.14.0.
+53 primitives: 25 core, 5 extended, 23 contrib.
+
+- **`bullet-list`** (#216, #220): items from the `items` param, split on `|` (at most 8), or the frame's `labels`
+  when it is empty. Each item fades in on a frame schedule (`startFrame`, `framesPerItem`, `fadeFrames`), wraps within
+  `w`, and stops at the bottom of the frame rather than running off it. The newest item is drawn in accent; `past:
+  "dim"` fades the earlier ones. Markers: `dot`, `dash`, `number`, `check` (drawn as a path) or `none`.
+- **animspec-author 2.6** (#215): the 0.14.0 primitives in the skill, with a want-to-primitive table and a data
+  example.
+- **References**: three `bullet-list` cases on both processor types, logged in `golden/CHANGES.md`.
+
 ## 0.14.0 — 2026-12-02 (vocabulary 28)
 
 Seven new primitives for data, time and emphasis: labelled bar charts, the n-dimensional cube, a counting stat, a
