@@ -6,6 +6,24 @@ package version ships is listed because a render manifest that records the packa
 also pins the vocabulary it was drawn with. Intended changes to the reference frames are
 logged separately in [golden/CHANGES.md](golden/CHANGES.md).
 
+## 0.17.0 — 2026-12-03 (vocabulary 32)
+
+Tables that sit where you put them, captions and lines that fit, and one-shot sprite sheets. Every change is a new
+parameter whose default reproduces today's output: no reference frame moved, and every existing spec renders as it did
+in 0.16.0. 55 primitives: 25 core, 5 extended, 25 contrib.
+
+- **`table-reveal`** (#222, #230): `x`, `w` (left edge, width), `y`, `h` (vertical centre, most height) and
+  `fontSize` (px at 1080p; 0 = automatic) place and size the table, so a slide can put it under its heading. A cell
+  too long for its column now ends in an ellipsis instead of being cut mid-letter.
+- **`stat-callout`** (#222, #230): `captionWidth`; a caption that doesn't fit wraps between words to a second line,
+  ending in an ellipsis past that. A caption that fits is drawn exactly as before.
+- **`type-reveal`** (#202, #230): `fit`. `none` (the default) is unchanged and is now documented as able to overflow;
+  `shrink` shrinks the font until the widest unit fits `maxWidth` (sized from the whole text, so it never changes
+  mid-reveal); `wrap` wraps each line of line mode inside `maxWidth`.
+- **`image`** (#173, #231): `loop` for sprite sheets. `repeat` (the default) cycles as before; `once` plays through
+  and holds the last cell, for one-shots such as a stamp, a slam or a door opening; `pingpong` runs forward and back.
+  Each is a closed form of the clip's own time.
+
 ## 0.16.0 — 2026-12-03 (vocabulary 30)
 
 Code and shares on screen, and captions beside data: `code-block` and `pie`, and `caption` can read a chosen label so
