@@ -805,7 +805,7 @@ The determinism promise is per processor type: byte-identical frames on the same
 The command-line renderer writes this manifest for you, as the last JSON line on stderr:
 
 ```json
-{"manifest":{"version":"0.12.0","vocabulary":24,"canvas":"1.0.11","arch":"arm64","width":1280,"height":720,
+{"manifest":{"version":"0.16.0","vocabulary":30,"canvas":"1.0.11","arch":"arm64","width":1280,"height":720,
   "start":0,"end":300,"seed":42,"frames":300,"fps":30,
   "specSha256":"…","signalSha256":"…","creative":false}}
 ```
