@@ -42,7 +42,7 @@ Current version: **31**
 | 28 | five contrib primitives: stat-callout, timeline, table-reveal, lower-third, speed-lines (issues #135, #136, #137, #138, #142) |
 | 29 | bullet-list: a slide's bullet points with markers and wrapped text, fading in one at a time with the newest in accent (issue #216) |
 | 30 | new contrib primitives code-block (issue #218) and pie (issue #219); caption gains labelIndex (issue #217), default -1 unchanged |
-| 31 | table-reveal x/w/y/h/fontSize and ellipsis cells, stat-callout captionWidth with a two-line wrap (#222); type-reveal fit none/shrink/wrap (#202); defaults reproduce every existing frame |
+| 31 | table-reveal x/w/y/h/fontSize and ellipsis cells, stat-callout captionWidth with a two-line wrap (#222); type-reveal fit none/shrink/wrap (#202); image loop repeat/once/pingpong for sprite sheets (#173); defaults reproduce every existing frame |
 
 **55 primitives**: 25 core, 5 extended, 25 contrib, 0 legacy
 
@@ -178,6 +178,7 @@ Every param is optional: a missing or out-of-range value takes the default or is
 | `frames` | number | 0 – 4096 | `0` | frames used, in reading order; 0 = every cell |
 | `fps` | number | 0 – 60 | `8` | sheet playback rate; 0 holds frameStart |
 | `frameStart` | number | 0 – 4095 | `0` | first frame of the cycle |
+| `loop` | enum | `repeat`, `once`, `pingpong` | `repeat` | repeat: the cells cycle forever; once: they play through and hold the last cell (a one-shot: a stamp, a slam, a door opening); pingpong: forward, then back, then forward again. Time is the clip's own, so a one-shot starts when its clip does |
 | `flip` | enum | `none`, `x`, `y`, `xy` | `none` | mirror the image |
 | `opacity` | number | 0 – 1 | `1` | image opacity |
 | `smoothing` | enum | `nearest`, `smooth` | `nearest` | nearest keeps pixel art crisp; smooth filters when scaling |

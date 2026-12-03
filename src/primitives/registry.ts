@@ -844,6 +844,7 @@ export const PRIMITIVES: PrimitiveDef[] = [
       frames: { type: "number", min: 0, max: 4096, default: 0, desc: "frames used, in reading order; 0 = every cell" },
       fps: { type: "number", min: 0, max: 60, default: 8, desc: "sheet playback rate; 0 holds frameStart" },
       frameStart: { type: "number", min: 0, max: 4095, default: 0, desc: "first frame of the cycle" },
+      loop: { type: "enum", values: ["repeat", "once", "pingpong"], default: "repeat", desc: "repeat: the cells cycle forever; once: they play through and hold the last cell (a one-shot: a stamp, a slam, a door opening); pingpong: forward, then back, then forward again. Time is the clip's own, so a one-shot starts when its clip does" },
       flip: { type: "enum", values: ["none", "x", "y", "xy"], default: "none", desc: "mirror the image" },
       opacity: { type: "number", min: 0, max: 1, default: 1, desc: "image opacity" },
       smoothing: { type: "enum", values: ["nearest", "smooth"], default: "nearest", desc: "nearest keeps pixel art crisp; smooth filters when scaling" },
@@ -868,7 +869,12 @@ export const PRIMITIVES: PrimitiveDef[] = [
       const count = want > 0 ? Math.min(want, cells) : cells;
       const fps = num(l, "fps", 8), start = Math.round(num(l, "frameStart", 0));
       const step = fps > 0 ? start + Math.floor(f.t * fps) : start;
-      const cell = ((step % count) + count) % count;
+      const loop = str(l, "loop", "repeat");
+      // Every mode is a closed form of the step, so any frame still renders alone.
+      const bounce = 2 * count - 2, bk = bounce > 0 ? ((step % bounce) + bounce) % bounce : 0;
+      const cell = loop === "once" ? Math.max(0, Math.min(count - 1, step))
+        : loop === "pingpong" && count > 1 ? (bk < count ? bk : bounce - bk)
+        : ((step % count) + count) % count;
       const cx = (cell % cols) * cellW, cy = Math.floor(cell / cols) * cellH;
       // Source rect in asset pixels, within the cell; zero area draws nothing.
       const sx = cx + Math.round(num(l, "srcX", 0) * cellW), sy = cy + Math.round(num(l, "srcY", 0) * cellH);
