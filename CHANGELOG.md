@@ -6,6 +6,25 @@ package version ships is listed because a render manifest that records the packa
 also pins the vocabulary it was drawn with. Intended changes to the reference frames are
 logged separately in [golden/CHANGES.md](golden/CHANGES.md).
 
+## 0.16.0 — 2026-12-03 (vocabulary 30)
+
+Code and shares on screen, and captions beside data: `code-block` and `pie`, and `caption` can read a chosen label so
+captions share a frame with label-driven data. No existing reference frame moved, and every existing spec renders as
+it did in 0.15.0. 55 primitives: 25 core, 5 extended, 25 contrib.
+
+- **`code-block`** (#218, #221): monospaced code from the `code` param (lines split on `\n`, at most 24) or the
+  frame's `labels`, revealed line by line (`framesPerLine`; 0 shows every line at once), a line-number gutter, an
+  accent bar and tint on the `highlight` line or range. Long lines are clipped with an ellipsis, never wrapped, and
+  drawing stops at the frame's bottom. Because the validator turns real line breaks into spaces, the two characters
+  `\n` also break a line, so a literal `\n` inside code (`printf("x\n")`) breaks it too.
+- **`pie`** (#219, #221): shares from `coords[i].y`, labelled from `labels[i]` with percentages, sweeping clockwise from
+  12 o'clock; `hole` makes a donut; the `highlight` slice is in accent and pulled out by `pull`.
+- **`caption` `labelIndex`** (#217, #221): -1 (the default) keeps the active label exactly as before; 0 or more shows
+  `labels[labelIndex]`, so a host can append the caption line after a chart's labels.
+- **Gates** (#224, #226): the fixed composition cases are timed first, before the other checks draw anything; timed
+  after them, palette art paid for their leftover work and tripped its limit on x64 runners. The limits are unchanged.
+- **References**: three cases each for `code-block` and `pie` on both processor types, logged in `golden/CHANGES.md`.
+
 ## 0.15.0 — 2026-12-03 (vocabulary 29)
 
 Bullet points that build: `bullet-list` draws a slide's points one at a time, wrapped within the slide, the newest in
