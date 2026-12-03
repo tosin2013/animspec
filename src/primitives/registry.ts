@@ -501,7 +501,7 @@ function fillRotatedRectSolid(ctx: CanvasRenderingContext2D, cx: number, cy: num
  * changes tier or replacement (see
  * specs/003-vocab-version-tiers/contracts/vocabulary-version.md).
  */
-export const VOCABULARY_VERSION: number = 30;
+export const VOCABULARY_VERSION: number = 31;
 
 export const PRIMITIVES: PrimitiveDef[] = [
   // ===== structure =====
@@ -2448,6 +2448,7 @@ export const PRIMITIVES: PrimitiveDef[] = [
       y: { type: "number", min: 0, max: 1, default: 0.45, desc: "block anchor y, normalised (centre of the visible block)" },
       align: { type: "enum", values: ["left", "center", "right"], default: "center", desc: "row alignment inside the wrap box, which is centred on x: left starts rows at x − maxWidth/2, not at x; keep the box inside the frame for edge labels" },
       maxWidth: { type: "number", min: 0, max: 1, default: 0.8, desc: "wrap-box width, normalised" },
+      fit: { type: "enum", values: ["none", "shrink", "wrap"], default: "none", desc: "what a row wider than maxWidth does. none: drawn at full width and may run off the frame (word mode wraps between words, but one long word can still overflow); shrink: the font shrinks until the widest unit of the whole text fits (never below 12 px); wrap: line mode wraps each line between words inside maxWidth, like word mode" },
     },
     draw(ctx, d, f, l, p, x) {
       const raw = str(l, "text", "") || (x.text ?? "").replace(/\s+/g, " ").trim();
@@ -2461,8 +2462,15 @@ export const PRIMITIVES: PrimitiveDef[] = [
       const visible = Math.max(0, Math.min(units.length, Math.floor((f.index - startFrame) / fpu) + 1));
       if (visible <= 0) return;
 
-      const fs = Math.max(12, Math.min(160, Math.round(num(l, "fontSize", 48))));
+      let fs = Math.max(12, Math.min(160, Math.round(num(l, "fontSize", 48))));
       const maxW = Math.max(0, num(l, "maxWidth", 0.8)) * d.width;
+      const fit = str(l, "fit", "none");
+      if (fit === "shrink" && maxW > 0) {
+        // Sized from every unit, shown or not, so the size never changes while the text reveals.
+        ctx.font = `${fs}px ${x.font}`;
+        const widest = Math.max(...units.map((u) => ctx.measureText(u).width));
+        if (widest > maxW) fs = Math.max(12, Math.floor((fs * maxW) / widest));
+      }
       const align = str(l, "align", "center");
       const ax = num(l, "x", 0.5) * d.width;
       const ay = num(l, "y", 0.45) * d.height;
@@ -2481,7 +2489,18 @@ export const PRIMITIVES: PrimitiveDef[] = [
       // word mode wraps the visible words greedily into rows that fit maxW.
       type Row = Array<{ w: string; i: number }>;
       const rows: Row[] = [];
-      if (mode === "line") {
+      if (mode === "line" && fit === "wrap") {
+        // Each line wraps between its words inside maxW; its pieces keep the line's index, so emphasis follows.
+        for (let r = 0; r < shown.length; r++) {
+          let cur: Row = [];
+          for (const w of shown[r].split(" ")) {
+            const test = [...cur.map((o) => o.w), w].join(" ");
+            if (cur.length && ctx.measureText(test).width > maxW) { rows.push(cur); cur = [{ w, i: r }]; }
+            else cur.push({ w, i: r });
+          }
+          if (cur.length) rows.push(cur);
+        }
+      } else if (mode === "line") {
         for (let r = 0; r < shown.length; r++) rows.push([{ w: shown[r], i: r }]);
       } else {
         let cur: Row = [];
@@ -3154,6 +3173,7 @@ export const PRIMITIVES: PrimitiveDef[] = [
       position: { type: "enum", values: ["center", "left", "right"], default: "center", desc: "horizontal placement of the number and its caption" },
       decimals: { type: "number", min: 0, max: 3, default: 0, desc: "digits shown after the decimal point (whole number)" },
       drive: { type: "enum", values: ["level", "none"], default: "level", desc: "level: a short accent meter under the number follows the signal level; none: no meter" },
+      captionWidth: { type: "number", min: 0.2, max: 1, default: 0.88, desc: "width the caption wraps within, as a fraction of the frame width; a longer caption wraps to a second line and ends in … past that" },
     },
     draw(ctx, d, f, l, p, x) {
       // The number comes only from the active label; the count is a closed form
@@ -3193,7 +3213,25 @@ export const PRIMITIVES: PrimitiveDef[] = [
       const cfs = Math.max(10, Math.round(fs * 0.28));
       const meter = str(l, "drive", "level") === "level" && counted;
       const rule = Math.max(2, Math.round(fs * 0.06));
-      const blockH = fs + (meter ? Math.round(fs * 0.2) + rule : 0) + (caption ? Math.round(cfs * 0.6) + cfs : 0);
+      // The caption wraps at word boundaries within captionWidth, at most two lines; one that fits is one line, as before.
+      const room = Math.max(1, Math.floor((W * Math.max(0.2, num(l, "captionWidth", 0.88))) / (cfs * 0.6)));
+      const capLines: string[] = [];
+      if (caption.length <= room) { if (caption) capLines.push(caption); }
+      else {
+        let line = "";
+        const words = caption.split(" ");
+        let k = 0;
+        for (; k < words.length; k++) {
+          const next = line ? `${line} ${words[k]}` : words[k];
+          if (next.length > room && line) break;
+          line = next;
+        }
+        capLines.push(line.slice(0, room));
+        const rest = words.slice(k).join(" ");
+        if (rest) capLines.push(rest.length <= room ? rest : `${rest.slice(0, Math.max(1, room - 1)).trimEnd()}…`);
+      }
+      const capLineH = Math.round(cfs * 1.25);
+      const blockH = fs + (meter ? Math.round(fs * 0.2) + rule : 0) + (capLines.length ? Math.round(cfs * 0.6) + cfs + (capLines.length - 1) * capLineH : 0);
       const position = str(l, "position", "center");
       const left = position === "left" ? W * 0.06 : position === "right" ? W * 0.94 - width : (W - width) / 2;
       const top = (H - blockH) / 2;
@@ -3210,15 +3248,13 @@ export const PRIMITIVES: PrimitiveDef[] = [
         if (len > 0) ctx.fillRect(Math.round(left + preW), Math.round(y), len, rule);
         y += rule;
       }
-      if (caption) {
+      if (capLines.length) {
         y += Math.round(cfs * 0.6);
         ctx.font = `${cfs}px ${x.font}`;
-        const room = Math.max(1, Math.floor((W * 0.88) / (cfs * 0.6)));
-        const text = caption.slice(0, room);
         ctx.textAlign = position === "left" ? "left" : position === "right" ? "right" : "center";
         const ax = position === "left" ? left : position === "right" ? left + width : W / 2;
         ctx.fillStyle = p.fg;
-        ctx.fillText(text, ax, y + cfs / 2);
+        capLines.forEach((text, i) => ctx.fillText(text, ax, y + cfs / 2 + i * capLineH));
       }
       ctx.restore();
     },
@@ -3306,6 +3342,11 @@ export const PRIMITIVES: PrimitiveDef[] = [
       interval: { type: "number", min: 0.1, max: 3, default: 0.6, desc: "seconds between one row appearing and the next, from frame time 0" },
       rules: { type: "boolean", default: true, desc: "hairlines under the revealed rows" },
       drive: { type: "enum", values: ["level", "none"], default: "level", desc: "level: the current row's marker lengthens with the signal level; none: a fixed marker" },
+      x: { type: "number", min: 0, max: 1, default: 0.08, desc: "the table's left edge, as a fraction of the frame width (the current-row marker sits in the margin left of it)" },
+      w: { type: "number", min: 0.1, max: 1, default: 0.84, desc: "the table's width, as a fraction of the frame width (never past the right edge)" },
+      y: { type: "number", min: 0, max: 1, default: 0.5, desc: "the table's vertical centre, as a fraction of the frame height" },
+      h: { type: "number", min: 0.1, max: 1, default: 0.84, desc: "the most height the rows share, as a fraction of the frame height (a row is never taller than 0.12 of it)" },
+      fontSize: { type: "number", min: 0, max: 96, default: 0, desc: "cell font size in px at 1080p, scaled with the frame height; 0 = automatic (from the row height and column width). A cell too long for its column ends in …" },
     },
     draw(ctx, d, f, l, p, x) {
       // Cells from the frame only; the reveal is a closed form of frame time.
@@ -3321,12 +3362,15 @@ export const PRIMITIVES: PrimitiveDef[] = [
       const shown = Math.min(n, Math.floor(Math.max(0, f.t) / interval + 1e-9) + 1);
       const current = shown - 1;
       // The whole table's box is laid out for every row, so rows never move as they appear.
-      const x0 = Math.round(W * 0.08), x1 = Math.round(W * 0.92);
-      const rowH = Math.max(12, Math.min(Math.round(H * 0.12), Math.floor((H * 0.84) / n)));
-      const top = Math.round((H - rowH * n) / 2);
+      const tx = Math.min(1, Math.max(0, num(l, "x", 0.08)));
+      const x0 = Math.round(W * tx), x1 = Math.min(W, Math.round(W * (tx + Math.max(0.1, num(l, "w", 0.84)))));
+      const rowH = Math.max(12, Math.min(Math.round(H * 0.12), Math.floor((H * Math.max(0.1, num(l, "h", 0.84))) / n)));
+      const top = Math.round(H * num(l, "y", 0.5) - (rowH * n) / 2);
       const colW = (x1 - x0) / cols;
-      const fs = Math.max(8, Math.round(Math.min(rowH * 0.5, colW / 4)));
+      const fsSet = num(l, "fontSize", 0);
+      const fs = fsSet > 0 ? Math.max(8, Math.round((fsSet * H) / 1080)) : Math.max(8, Math.round(Math.min(rowH * 0.5, colW / 4)));
       const room = Math.max(1, Math.floor((colW - fs * 0.6) / (fs * 0.6)));
+      const cell = (s: string) => (s.length <= room ? s : room > 1 ? `${s.slice(0, room - 1).trimEnd()}…` : s.slice(0, 1));
       const lw = Math.max(1, Math.round(Math.min(W, H) / 360));
       ctx.save();
       ctx.font = `${fs}px ${x.font}`;
@@ -3336,7 +3380,7 @@ export const PRIMITIVES: PrimitiveDef[] = [
         const cy = top + r * rowH + rowH / 2;
         ctx.fillStyle = r === current ? p.accent : p.fg;
         for (let c = 0; c < data[r].length; c++) {
-          const text = data[r][c].slice(0, room);
+          const text = cell(data[r][c]);
           if (text) ctx.fillText(text, x0 + c * colW, cy);
         }
         if (l.rules !== false) { ctx.fillStyle = p.fg; ctx.fillRect(x0, top + (r + 1) * rowH - lw, x1 - x0, lw); }
