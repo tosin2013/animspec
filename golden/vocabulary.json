@@ -139,10 +139,15 @@
       "version": 28,
       "hash": "6a40c0c5aa28d3330e9c5d8f92a074554c381f329cec844e737e8f3a23c68597",
       "summary": "five contrib primitives: stat-callout, timeline, table-reveal, lower-third, speed-lines (issues #135, #136, #137, #138, #142)"
+    },
+    {
+      "version": 29,
+      "hash": "75e3e00457410a009a9076d551ce3335f5bf664cd0b22398fba215253f13d466",
+      "summary": "bullet-list: a slide's bullet points with markers and wrapped text, fading in one at a time with the newest in accent (issue #216)"
     }
   ],
   "current": {
-    "version": 28,
+    "version": 29,
     "primitives": [
       {
         "type": "grid",
@@ -2410,6 +2415,92 @@
             "min": 0,
             "max": 360,
             "default": 0
+          }
+        }
+      },
+      {
+        "type": "bullet-list",
+        "tier": "contrib",
+        "params": {
+          "items": {
+            "type": "string",
+            "maxLen": 600,
+            "default": ""
+          },
+          "marker": {
+            "type": "enum",
+            "values": [
+              "dot",
+              "dash",
+              "number",
+              "check",
+              "none"
+            ],
+            "default": "dot"
+          },
+          "startFrame": {
+            "type": "number",
+            "min": 0,
+            "max": 100000,
+            "default": 0
+          },
+          "framesPerItem": {
+            "type": "number",
+            "min": 1,
+            "max": 600,
+            "default": 30
+          },
+          "fadeFrames": {
+            "type": "number",
+            "min": 1,
+            "max": 60,
+            "default": 8
+          },
+          "past": {
+            "type": "enum",
+            "values": [
+              "keep",
+              "dim"
+            ],
+            "default": "keep"
+          },
+          "fontSize": {
+            "type": "number",
+            "min": 12,
+            "max": 96,
+            "default": 36
+          },
+          "lineGap": {
+            "type": "number",
+            "min": 1,
+            "max": 3,
+            "default": 1.5
+          },
+          "x": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.1
+          },
+          "y": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.3
+          },
+          "w": {
+            "type": "number",
+            "min": 0.1,
+            "max": 0.9,
+            "default": 0.8
+          },
+          "drive": {
+            "type": "enum",
+            "values": [
+              "level",
+              "none"
+            ],
+            "default": "level"
           }
         }
       }

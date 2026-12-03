@@ -7,7 +7,7 @@ same fixed seed while the signal sweeps quiet to loud and back. The
 [vocabulary page](/vocabulary) carries the full param tables: each card here
 is a picture and a name, the vocabulary is the reference.
 
-Vocabulary version 28 · 52 primitives ·
+Vocabulary version 29 · 53 primitives ·
 rendered with `npm run loops:generate`
 
 <div class="cards">
@@ -425,6 +425,14 @@ rendered with `npm run loops:generate`
       <h3>speed-lines<span class="tier">contrib</span></h3>
       <p>manga speed lines: tapered lines running in from beyond the frame edge toward a focus point, leaving a clear centre (radial), or tapered parallel streaks at an angle with a clear band through the focus (parallel); the signal level sets how many lines show and how far they reach, and their length jitters every frame (held still with reducedFlicker)</p>
       <p class="meta">motion · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/loops/bullet-list.gif" alt="bullet-list: a slide's bullet points: the layer's `items` split on `|` (or the frame's labels when empty), each with a marker and text wrapped within a set width, fading in one at a time on a frame schedule and then held; the newest item is drawn in accent and earlier ones can dim; lines that would pass the bottom of the frame are not drawn" loading="lazy">
+    <figcaption>
+      <h3>bullet-list<span class="tier">contrib</span></h3>
+      <p>a slide's bullet points: the layer's `items` split on `|` (or the frame's labels when empty), each with a marker and text wrapped within a set width, fading in one at a time on a frame schedule and then held; the newest item is drawn in accent and earlier ones can dim; lines that would pass the bottom of the frame are not drawn</p>
+      <p class="meta">text · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
     </figcaption>
   </figure>
 </div>
