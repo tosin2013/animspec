@@ -1,7 +1,8 @@
 # animspec Software Design Document
 
 **System:** `animspec`
-**Version:** `0.1.3`
+**Document version:** `0.1.3` (this document's own revision, not the animspec release)  
+**Last reviewed:** 2026-10-23, against animspec 0.6.0. Later releases are listed in [CHANGELOG.md](https://github.com/tosin2013/animspec/blob/main/CHANGELOG.md); the current release is on [npm](https://www.npmjs.com/package/animspec)
 **Status:** `Accepted`
 **Audience:** `Architects, implementers, reviewers`
 **Voice:** `STE100`

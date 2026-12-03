@@ -4,7 +4,7 @@
 **Risk Level:** Medium
 **Last Updated:** 2026-10-09
 **Last Tested:** 2026-10-09
-**Version:** 1.0.0
+**Runbook version:** 1.0.0 (this runbook's own revision, not the animspec release; the release steps are in [RELEASING.md](https://github.com/tosin2013/animspec/blob/main/RELEASING.md))
 
 ---
 
