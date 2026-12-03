@@ -186,6 +186,22 @@ Selection: `selectDetailed("data-viz", 0.3, 0, [])`
 ] }
 ```
 
+### Data that tells its numbers (0.14.0+)
+
+`data-bars` draws your values as labelled bars that grow in turn, and
+`stat-callout` lands one number. Put the values in the signal frame's `coords`
+(each `y` already scaled to 0..1) and the names in its `labels`; give the
+number's caption as the next label. Highlight the bar the narration is about.
+
+Selection: `selectDetailed("data-viz", 0.3, 0, ["data-bars", "stat-callout"])`
+
+```json
+{ "accent": "#ff6b35", "layers": [
+  { "type": "data-bars", "count": 7, "framesPerBar": 6, "growFrames": 20, "highlight": 0, "values": true, "y": 0.55, "h": 0.6 },
+  { "type": "stat-callout", "size": 0.16, "position": "right", "duration": 2 }
+] }
+```
+
 ### Type: words that arrive
 
 `type-reveal` writes word by word with an emphasised span; `chapter-card`,
