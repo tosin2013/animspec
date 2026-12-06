@@ -190,7 +190,7 @@ primitive vocabulary, and the verification harness. It delivers four outcomes:
 
 The project is responsible for these, and for nothing that is not listed:
 
-- **The format:** the `AnimSpec` and `SignalFrame` contracts and the JSON schema — including the per-layer `bind` map that drives any numeric param from a SignalFrame feature (`amplitude`, `energy`, `band:<n>`, `viseme`, `beat`, or a seeded `osc` oscillator), and the spec-level `camera` with per-layer `depth` (pan/zoom/push/parallax as a closed-form transform, with an optional seeded, closed-form shake, and keyframe points from -1 to 2), the transparent background with light or dark `ink`, the optional spec-level `roles` map (up to 16 named colours, honoured only in creative mode), the optional `pixelAspect` (intended pixel shape, metadata only), the optional `pixelMode` (whole-pixel camera offsets, no smoothing, and whole-pixel drawing in the primitives that honour it), the optional `profile` (a named palette profile, `gameboy-dmg` or `genesis`, honoured only in creative mode), the optional `assets` map (declared image assets by id, sha256 and size), the optional `plugins` map (plugin id → exact version) with `ext:<plugin>/<type>` layer types, and the optional `sequence` of clips (absolute frame ranges, per-clip layers and camera with clip-relative time, and cut, wipe, iris or fade transitions) — and the on-disk `SignalFrame` track format with its byte-level codec (`encodeSignalTrack` / `decodeSignalTrack`), its per-frame reader (`readSignalTrackHeader` / `readSignalFrame` / `indexSignalTrackSidecar`), the optional viseme/beat extras chunk, and the committed byte-level conformance fixture under `golden/signalframe/`.
+- **The format:** the `AnimSpec` and `SignalFrame` contracts and the JSON schema — including the per-layer `bind` map that drives any numeric param from a SignalFrame feature (`amplitude`, `energy`, `band:<n>`, `viseme`, `beat`, or a seeded `osc` oscillator), and the spec-level `camera` with per-layer `depth` (pan/zoom/push/parallax as a closed-form transform, with an optional seeded, closed-form shake, and keyframe points from -1 to 2), the transparent background with light or dark `ink`, the optional spec-level `roles` map (up to 16 named colours, honoured only in creative mode), the optional `pixelAspect` (intended pixel shape, metadata only), the optional `pixelMode` (whole-pixel camera offsets, no smoothing, and whole-pixel drawing in the primitives that honour it), the optional `profile` (a named palette profile, `gameboy-dmg`, `genesis` or `pop`, honoured only in creative mode), the optional `assets` map (declared image assets by id, sha256 and size), the optional `plugins` map (plugin id → exact version) with `ext:<plugin>/<type>` layer types, and the optional `sequence` of clips (absolute frame ranges, per-clip layers and camera with clip-relative time, and cut, wipe, iris or fade transitions) — and the on-disk `SignalFrame` track format with its byte-level codec (`encodeSignalTrack` / `decodeSignalTrack`), its per-frame reader (`readSignalTrackHeader` / `readSignalFrame` / `indexSignalTrackSidecar`), the optional viseme/beat extras chunk, and the committed byte-level conformance fixture under `golden/signalframe/`.
 - **The reference interpreter:** drawing a single frame of a spec onto a 2D canvas context
   the caller provides.
 - **The vocabulary:** the primitive registry, each primitive's params and `draw` function,
@@ -410,7 +410,7 @@ README or a plan, the constitution wins until it is amended.
   primitive is no.
 - **Runtime guidance** for day-to-day development is `README.md`.
 
-**Version**: 6.3.0 | **Ratified**: 2026-09-30 | **Last Amended**: 2026-10-28
+**Version**: 6.4.0 | **Ratified**: 2026-09-30 | **Last Amended**: 2026-12-06
 
 Amended in spec 006 (community pages site): the community site joined the in-scope baseline,
 and GitHub Pages plus the VitePress devDependencies joined the external dependencies. The
@@ -622,4 +622,14 @@ without one. A profile is a palette, so Principle III holds; animspec still does
 finished frame, so the #90 decision stands. Specs without a profile, or rendered without
 creative mode, take the same path as before, so no golden render hash moves; `dither` gains a
 2 × 2 matrix (vocabulary 21) and `tetris` joins pixel mode. Version MINOR: the format entry
+expands. Amended 2026-12-06 (spec 033 print-art styles, issue #143):
+"The format" names `pop` among the profile names: paper, ink, a process-red accent, a blue
+`fg2` and the named roles `yellow`, `red`, `blue`, `cyan` and `magenta`, honoured only in
+creative mode. Two contrib primitives join the vocabulary (33): `halftone` (Ben-Day, tone,
+offset and manga screentone screens on a grid fixed to the frame, signal-driven coverage
+bounded to a tenth of `level`) and `burst` (a seeded starburst whose inversion is limited to
+one run per half second and never happens with reduced flicker). Offset screens are opaque, so
+no blend leaves the palette (Principle III); both primitives are stateless (Principle I).
+Specs without the new types or `profile: "pop"` take the same path as before, so no golden
+render hash moves (48 reference cases are added per set). Version MINOR: the format entry
 expands.

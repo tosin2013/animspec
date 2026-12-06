@@ -379,6 +379,35 @@ const PROFILE_CASES: Record<string, { spec: Spec; creative: boolean }> = {
 };
 
 /**
+ * Print-art cases (spec 033): the pop profile in both arrangements and with the
+ * spec's own colours winning; each halftone mode, a region and monochrome; the
+ * burst static, beat-driven, with reduced flicker, and inverting (reduced
+ * flicker off, at t = 1 s, inside an inversion slot). `at` overrides fields of
+ * every frame.
+ */
+const POP_LAYERS: Layer[] = [
+  { type: "checker", pattern: "b", size: 20 }, { type: "bars", heightFrac: 0.3 },
+  { type: "dither", colors: "yellow,red", y0: 0.7, y1: 0.85, matrix: "2", drive: "none" },
+  { type: "dither", colors: "cyan,magenta", y0: 0.85, matrix: "2", drive: "none" },
+];
+const PRINT_CASES: Record<string, { spec: Spec; creative: boolean; reducedFlicker?: boolean; at?: Partial<Frame> }> = {
+  "profile:pop-light": { creative: true, spec: { background: "white", profile: "pop", pixelMode: true, layers: POP_LAYERS } },
+  "profile:pop-dark": { creative: true, spec: { profile: "pop", pixelMode: true, layers: POP_LAYERS } },
+  "profile:pop-override": { creative: true, spec: { background: "white", profile: "pop", accent: "#2a9d4b", roles: { yellow: "#f0a000" }, pixelMode: true, layers: POP_LAYERS } },
+  "halftone:benday": { creative: true, spec: { background: "white", profile: "pop", layers: [{ type: "halftone", colors: "red,yellow", level: 0.4 }] } },
+  "halftone:tone": { creative: true, spec: { background: "white", profile: "pop", layers: [{ type: "halftone", mode: "tone", colors: "blue", level: 0.8, direction: "radial" }] } },
+  "halftone:offset": { creative: true, spec: { background: "white", profile: "pop", layers: [{ type: "halftone", mode: "offset", cell: 0.04, level: 0.3 }] } },
+  "halftone:region": { creative: true, spec: { background: "white", profile: "pop", layers: [{ type: "halftone", colors: "red", x1: 0.5 }, { type: "halftone", colors: "blue", x0: 0.5, y0: 0.3, y1: 0.8, angle: 15 }] } },
+  "halftone:mono": { creative: false, spec: { layers: [{ type: "halftone", mode: "offset", cell: 0.04 }, { type: "halftone", mode: "tone", y0: 0.6, direction: "horizontal" }] } },
+  "halftone:screen-dots": { creative: false, spec: { background: "white", layers: [{ type: "halftone", mode: "screen-dots", cell: 0.012, level: 0.4 }] } },
+  "halftone:screen-lines": { creative: false, spec: { background: "white", layers: [{ type: "halftone", mode: "screen-lines", cell: 0.012, angle: 30, level: 0.5, direction: "radial" }] } },
+  "burst:static": { creative: true, spec: { background: "white", profile: "pop", layers: [{ type: "burst", x: 0.6, y: 0.4, size: 0.6, fill: "yellow", lines: true, drive: "none" }] } },
+  "burst:beat": { creative: true, spec: { accent: "#e02020", layers: [{ type: "burst", drive: "beat", threshold: 0.4, ring: true, lines: true }] } },
+  "burst:reduced-flicker": { creative: true, reducedFlicker: true, spec: { accent: "#e02020", layers: [{ type: "burst", drive: "beat", threshold: 0.4, invert: true }] }, at: { t: 1, index: 30 } },
+  "burst:invert": { creative: true, reducedFlicker: false, spec: { accent: "#e02020", layers: [{ type: "burst", drive: "beat", threshold: 0.3, invert: true, ring: true }] }, at: { t: 1, index: 30 } },
+};
+
+/**
  * Fighter cases (spec 029): the fighter's idle in creative mode, each fighting
  * pose, the player-two variant facing left, and monochrome.
  */
@@ -583,6 +612,12 @@ export function renderCases(api: GoldenApi): RenderedCase[] {
     const layers = spec.layers.map((l) => api.sanitizeLayer(l)).filter((l) => l !== null) as Layer[];
     for (const [fname, frame] of Object.entries(frames)) {
       out.push({ key: `${name}@${fname}`, rgba: render(api, { ...spec, layers }, frame, { creative, reducedFlicker: true }) });
+    }
+  }
+  for (const [name, { spec, creative, reducedFlicker, at }] of Object.entries(PRINT_CASES)) {
+    const layers = spec.layers.map((l) => api.sanitizeLayer(l)).filter((l) => l !== null) as Layer[];
+    for (const [fname, frame] of Object.entries(frames)) {
+      out.push({ key: `${name}@${fname}`, rgba: render(api, { ...spec, layers }, { ...frame, ...at } as Frame, { creative, reducedFlicker: reducedFlicker ?? true }) });
     }
   }
   for (const [name, { spec, creative, data }] of Object.entries(STICKMAN_CASES)) {

@@ -1,4 +1,4 @@
-import { createCanvas, type CanvasRenderingContext2D } from "@napi-rs/canvas";
+import { createCanvas, type Canvas, type CanvasRenderingContext2D } from "@napi-rs/canvas";
 import { mulberry32, mixSeed } from "../rng.js";
 import { FONTS } from "../fonts/index.js";
 import { getIconBitmap } from "./icons.js";
@@ -151,7 +151,7 @@ const hexOf = (c: readonly number[]): string => `#${c.map((v) => v.toString(16).
 // ---- palette profiles (spec 028) -------------------------------------------
 
 /** The named palette profiles a spec may select; honoured only in creative mode. */
-export const PROFILE_NAMES = ["gameboy-dmg", "genesis"] as const;
+export const PROFILE_NAMES = ["gameboy-dmg", "genesis", "pop"] as const;
 export type ProfileName = (typeof PROFILE_NAMES)[number];
 /** The four Game Boy (DMG) greens, darkest to lightest. */
 export const DMG_TONES = ["#0f380f", "#306230", "#8bac0f", "#9bbc0c"] as const;
@@ -172,6 +172,15 @@ export const snap9 = (v: number): number => Math.round((Math.round((v * 7) / 255
 export const snapColour9 = (c: string): string => hexOf(rgbOfColour(c).map(snap9));
 
 /**
+ * pop (spec 033): flat process inks on paper, close to four-colour comic print.
+ * Light on a white background (paper bg, ink fg), inverted on black; the accent
+ * and named colours are the same in both.
+ */
+export const POP = { paper: "#fff8e7", ink: "#111111", red: "#e4202a", blue: "#1f5fd1", yellow: "#ffd400", cyan: "#00a0e0", magenta: "#e0157a" } as const;
+/** pop: the named roles it supplies (the spec's own roles win). */
+export const POP_ROLES: Readonly<Record<string, string>> = { [FG2_ROLE]: POP.blue, yellow: POP.yellow, red: POP.red, blue: POP.blue, cyan: POP.cyan, magenta: POP.magenta };
+
+/**
  * The palette under a profile (spec 028), resolved once per frame in creative
  * mode. gameboy-dmg: bg, fg, accent, fg2 and the hero's roles from the DMG
  * greens (light on a white background, inverted on black); a transparent
@@ -185,6 +194,10 @@ export function profilePalette(name: ProfileName, bg: string, fg: string, transp
     const tone = { fg: t.fg, accent: t.accent, fg2: t.fg2 };
     const heroRoles = Object.fromEntries(Object.entries(GAMEBOY_HERO_ROLES).map(([k, v]) => [k, tone[v]]));
     return { bg: transparent ? bg : t.bg, fg: transparent ? fg : t.fg, accent: accent ?? t.accent, roles: { [FG2_ROLE]: t.fg2, ...heroRoles, ...roles }, profile: name };
+  }
+  if (name === "pop") {
+    const light = bg === "white";
+    return { bg: transparent ? bg : light ? POP.paper : POP.ink, fg: transparent ? fg : light ? POP.ink : POP.paper, accent: accent ?? POP.red, roles: { ...POP_ROLES, ...roles }, profile: name };
   }
   // The second tone's mid grey is off the grid, so genesis carries a snapped one.
   const snapped = Object.fromEntries(Object.entries({ [FG2_ROLE]: FG2_MONO, ...roles }).map(([k, v]) => [k, snapColour9(v)]));
@@ -501,7 +514,150 @@ function fillRotatedRectSolid(ctx: CanvasRenderingContext2D, cx: number, cy: num
  * changes tier or replacement (see
  * specs/003-vocab-version-tiers/contracts/vocabulary-version.md).
  */
-export const VOCABULARY_VERSION: number = 32;
+export const VOCABULARY_VERSION: number = 33;
+
+// ---- print art (spec 033) -----------------------------------------------------
+
+/** Most screens a halftone `colors` names (offset stacks up to four). */
+export const HALFTONE_MAX_COLORS = 4;
+/** Offset screen angles, relative to `angle`: 15°, 75°, 0° and 45° at the default 45°. */
+export const OFFSET_ANGLES = [-30, 30, -45, 0] as const;
+
+/**
+ * One palette role by name (spec 033): bg, fg, accent, fg2 (the second tone),
+ * a spec or profile role; `none` is null. A name no palette supplies draws in
+ * the foreground, so a pop colour outside creative mode reads as ink.
+ */
+export function inkOf(p: Palette, name: string): string | null {
+  const n = name.trim();
+  if (n === "none" || n === "") return null;
+  if (n === "bg" || n === "fg" || n === "accent") return p[n];
+  return p.roles?.[n] ?? (n === FG2_ROLE ? secondTone(p) : p.fg);
+}
+
+/** Area of a circle of radius r centred in a square of side s, clipped to it. */
+function dotArea(r: number, s: number): number {
+  const a = s / 2;
+  if (r <= a) return Math.PI * r * r;
+  if (r >= a * Math.SQRT2) return s * s;
+  return Math.PI * r * r - 4 * (r * r * Math.acos(a / r) - a * Math.sqrt(r * r - a * a));
+}
+/** The dot radius that covers `c` (0..1) of a cell of side s (bisection; dots merge past π/4). */
+export function dotRadius(c: number, s: number): number {
+  if (c <= 0) return 0;
+  if (c >= 1) return s * Math.SQRT1_2;
+  let lo = 0, hi = s * Math.SQRT1_2;
+  for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (dotArea(m, s) / (s * s) < c) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+/** One halftone screen (spec 033): its angle, seeded shift, ink and coverage (per cell when graded). */
+interface Screen { deg: number; dx: number; dy: number; rgb: [number, number, number]; coverage: number }
+
+/**
+ * Draw halftone screens into a region in one pass (spec 033, research R1–R2).
+ * Each pixel finds its cell on each screen's lattice (anchored at the frame
+ * origin, shifted by the screen's seeded offset, rotated by its angle) and its
+ * distance to the cell's dot centre, or to the line's centre line. Smooth
+ * edges are an analytic one-pixel ramp; with `hard`, a pixel is in or out, so
+ * where screens overlap (offset, a tint behind the dots) or in pixel mode every
+ * pixel is exactly one palette colour. The topmost screen covering a pixel
+ * wins; screens never blend (R5). `grade` maps a frame point to 0..1, read at
+ * each cell's centre (null: uniform). The buffer is copied in with one
+ * unscaled drawImage, as `dither` does.
+ */
+function drawScreens(
+  ctx: CanvasRenderingContext2D, rx0: number, ry0: number, rw: number, rh: number, cellPx: number, screens: readonly Screen[],
+  lines: boolean, hard: boolean, tint: [number, number, number] | null, grade: ((x: number, y: number) => number) | null,
+): void {
+  // Coverage to radius (or band width), tabulated once per draw.
+  const N = 1024, size = Float64Array.from({ length: N + 1 }, (_, q) => (lines ? (q / N) * cellPx : dotRadius(q / N, cellPx)));
+  const sizeOf = (c: number) => size[Math.round(Math.min(1, Math.max(0, c)) * N)];
+  const geo = screens.map((sc) => {
+    const rad = (sc.deg * Math.PI) / 180;
+    return { cos: Math.cos(rad), sin: Math.sin(rad), r0: sizeOf(sc.coverage) };
+  });
+  const off = createCanvas(rw, rh), octx = off.getContext("2d"), img = octx.createImageData(rw, rh), data = img.data;
+  const lastU = new Float64Array(screens.length), lastV = new Float64Array(screens.length), lastR = new Float64Array(screens.length);
+  lastU.fill(NaN);
+  // One 32-bit word per pixel, packed through bytes so it is right on any byte
+  // order: per screen, its ink at each of the 256 alpha levels.
+  const words = new Uint32Array(data.buffer, data.byteOffset, rw * rh);
+  const pack = (c: readonly number[], al: number) => new Uint32Array(Uint8Array.from([c[0], c[1], c[2], al]).buffer)[0];
+  const lut = screens.map((sc) => Uint32Array.from({ length: 256 }, (_, al) => pack(sc.rgb, al)));
+  const tintWord = tint ? pack(tint, 255) : 0;
+  // Lattice coordinates step by a constant per pixel along a row.
+  const n = screens.length, U = new Float64Array(n), V = new Float64Array(n);
+  const stepU = geo.map((g) => g.cos / cellPx), stepV = geo.map((g) => -g.sin / cellPx);
+  const half = cellPx / 2;
+  for (let y = 0; y < rh; y++) {
+    const py = ry0 + y + 0.5;
+    for (let k = 0; k < n; k++) {
+      const qx = rx0 + 0.5 - screens[k].dx, qy = py - screens[k].dy, g = geo[k];
+      U[k] = (qx * g.cos + qy * g.sin) / cellPx; V[k] = (-qx * g.sin + qy * g.cos) / cellPx;
+    }
+    const row = y * rw;
+    if (n === 1) {
+      // The common case: one screen (graded: the size is looked up when the cell changes).
+      let u = U[0], v = V[0], r = geo[0].r0, cu0 = NaN, cv0 = NaN;
+      const su = stepU[0], sv = stepV[0], L = lut[0], g = geo[0], sc = screens[0];
+      for (let x = 0; x < rw; x++, u += su, v += sv) {
+        const iu = Math.floor(u), iv = Math.floor(v);
+        if (grade && (iu !== cu0 || iv !== cv0)) {
+          const cu = (iu + 0.5) * cellPx, cv = (iv + 0.5) * cellPx;
+          r = sizeOf(sc.coverage * Math.max(0, Math.min(1, grade(sc.dx + cu * g.cos - cv * g.sin, sc.dy + cu * g.sin + cv * g.cos))));
+          cu0 = iu; cv0 = iv;
+        }
+        if (r <= 0) { words[row + x] = tintWord; continue; }
+        const dv = (v - iv) * cellPx - half;
+        let edge: number;
+        if (lines) edge = r / 2 - (dv < 0 ? -dv : dv);
+        else { const du = (u - iu) * cellPx - half; edge = r - Math.sqrt(du * du + dv * dv); }
+        if (hard) words[row + x] = edge >= 0 ? L[255] : tintWord;
+        else words[row + x] = edge >= 0.5 ? L[255] : edge <= -0.5 ? tintWord : L[((edge + 0.5) * 255 + 0.5) | 0];
+      }
+      continue;
+    }
+    for (let x = 0; x < rw; x++) {
+      let word = tintWord;
+      for (let k = n - 1; k >= 0; k--) {
+        const u = U[k], v = V[k], iu = Math.floor(u), iv = Math.floor(v);
+        let r = geo[k].r0;
+        if (grade) {
+          if (iu !== lastU[k] || iv !== lastV[k]) {
+            // The cell centre back in frame space, for the gradient.
+            const g = geo[k], sc = screens[k], cu = (iu + 0.5) * cellPx, cv = (iv + 0.5) * cellPx;
+            lastR[k] = sizeOf(sc.coverage * Math.max(0, Math.min(1, grade(sc.dx + cu * g.cos - cv * g.sin, sc.dy + cu * g.sin + cv * g.cos))));
+            lastU[k] = iu; lastV[k] = iv;
+          }
+          r = lastR[k];
+        }
+        if (r <= 0) continue;
+        const dv = (v - iv) * cellPx - half;
+        let edge: number;
+        if (lines) edge = r / 2 - (dv < 0 ? -dv : dv);
+        else { const du = (u - iu) * cellPx - half; edge = r - Math.sqrt(du * du + dv * dv); }
+        if (hard ? edge >= 0 : edge > -0.5) { word = lut[k][hard || edge >= 0.5 ? 255 : ((edge + 0.5) * 255 + 0.5) | 0]; break; }
+      }
+      for (let k = 0; k < n; k++) { U[k] += stepU[k]; V[k] += stepV[k]; }
+      words[row + x] = word;
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  (ctx as unknown as { drawImage: (img: unknown, x: number, y: number) => void }).drawImage(off, rx0, ry0);
+}
+
+/** The burst's star outline (spec 033): `spikes` points, each outer radius varied ±12% by the layer's seed. */
+function burstPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, spikes: number, jag: number, rotDeg: number, seed: number): void {
+  const rng = mulberry32(seed), n = spikes * 2, rot = (rotDeg * Math.PI) / 180 - Math.PI / 2;
+  ctx.beginPath();
+  for (let k = 0; k < n; k++) {
+    const vary = 1 + 0.12 * (2 * rng() - 1);
+    const rr = (k % 2 === 0 ? r : r * (1 - jag)) * vary, a = rot + (k / n) * Math.PI * 2;
+    if (k === 0) ctx.moveTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)); else ctx.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a));
+  }
+  ctx.closePath();
+}
 
 export const PRIMITIVES: PrimitiveDef[] = [
   // ===== structure =====
@@ -822,6 +978,68 @@ export const PRIMITIVES: PrimitiveDef[] = [
     },
   },
 
+  {
+    type: "halftone",
+    tier: "contrib",
+    category: "structure",
+    description:
+      "a print screen in a rectangular region (spec 033): Ben-Day dots (the flat comic and pop-art tint), graded halftone tone, offset colour screens at print angles with a seeded misregistration, or manga screentone dots and lines; the grid is fixed to the frame and never moves",
+    params: {
+      mode: { type: "enum", values: ["benday", "tone", "offset", "screen-dots", "screen-lines"], default: "benday", desc: "benday: uniform dots; tone: dots grow along direction; offset: up to four colour screens at print angles; screen-dots / screen-lines: one-ink manga screentone" },
+      cell: { type: "number", min: 0.004, max: 0.1, default: 0.02, desc: "dot or line spacing, a fraction of the frame's shorter side; never under 2 px (0.012 suits screentone)" },
+      angle: { type: "number", min: 0, max: 180, default: 45, desc: "screen angle in degrees; offset draws its screens at angle −30, +30, −45 and +0" },
+      level: { type: "number", min: 0, max: 1, default: 0.35, desc: "ink coverage (graded: the coverage at the full end)" },
+      colors: { type: "string", default: "", maxLen: 80, example: "fg", desc: "1–4 role names (bg, fg, accent, fg2 or a `roles` / profile name); empty: fg, or for offset cyan,magenta,yellow,fg when the palette has them, else accent,fg2,fg. benday: a second role fills behind the dots; screentone: one ink" },
+      direction: { type: "enum", values: ["none", "vertical", "horizontal", "radial"], default: "none", desc: "grade from empty to level: down, rightward, or outward from the region's centre (tone treats none as vertical; offset ignores it)" },
+      misregister: { type: "number", min: 0, max: 0.5, default: 0.15, desc: "offset only: the largest shift of each screen, in cells, from the seed" },
+      x0: { type: "number", min: 0, max: 1, default: 0, desc: "region left, 0..1" },
+      y0: { type: "number", min: 0, max: 1, default: 0, desc: "region top, 0..1" },
+      x1: { type: "number", min: 0, max: 1, default: 1, desc: "region right, 0..1" },
+      y1: { type: "number", min: 0, max: 1, default: 1, desc: "region bottom, 0..1" },
+      drive: { type: "enum", values: ["level", "none"], default: "level", desc: "level: coverage breathes within a tenth of level with the signal, the grid fixed; none: static" },
+    },
+    draw(ctx, d, f, l, p, x) {
+      const ax = num(l, "x0", 0), bx = num(l, "x1", 1), ay = num(l, "y0", 0), by = num(l, "y1", 1);
+      const region = { x0: Math.round(Math.min(ax, bx) * d.width), x1: Math.round(Math.max(ax, bx) * d.width), y0: Math.round(Math.min(ay, by) * d.height), y1: Math.round(Math.max(ay, by) * d.height) };
+      const rw = region.x1 - region.x0, rh = region.y1 - region.y0;
+      if (rw <= 0 || rh <= 0) return;
+      const mode = str(l, "mode", "benday");
+      const cellPx = Math.max(2, Math.round(Math.min(1, Math.max(0, num(l, "cell", 0.02))) * Math.min(d.width, d.height)));
+      const angle = num(l, "angle", 45);
+      // Research R3: the signal moves coverage within ±10% of level, never the grid.
+      const level = Math.min(1, Math.max(0, num(l, "level", 0.35)));
+      // Offset stacks four screens whose edges all move, so it breathes half as much.
+      const breathe = mode === "offset" ? 0.1 : 0.2;
+      const coverage = Math.min(1, str(l, "drive", "level") === "level" ? level * (1 + breathe * (f.amplitude - 0.5)) : level);
+      const raw = str(l, "colors", "").trim();
+      const auto = mode === "offset" ? (p.roles?.cyan && p.roles?.magenta && p.roles?.yellow ? "cyan,magenta,yellow,fg" : "accent,fg2,fg") : "fg";
+      const names = parseRoleList(raw === "" ? auto : raw, HALFTONE_MAX_COLORS).names;
+      const inks = names.map((n) => inkOf(p, n));
+      if (inks.length === 0) return;
+      const dir = str(l, "direction", "none"), graded = mode === "tone" || ((mode === "screen-dots" || mode === "screen-lines") && dir !== "none");
+      const gdir = mode === "tone" && dir === "none" ? "vertical" : dir;
+      const cx = (region.x0 + region.x1) / 2, cy = (region.y0 + region.y1) / 2, half = Math.hypot(rw, rh) / 2;
+      const grade = !graded ? null
+        : gdir === "horizontal" ? (gx: number) => (gx - region.x0) / rw
+        : gdir === "radial" ? (gx: number, gy: number) => Math.hypot(gx - cx, gy - cy) / half
+        : (_gx: number, gy: number) => (gy - region.y0) / rh;
+      const rgbs = inks.map((c) => (c ? rgbOfColour(c) : null));
+      if (mode === "offset") {
+        // Research R5: opaque screens in order, each shifted by its own seeded offset.
+        const seed = x.layerSeed ?? x.seed, mis = Math.min(0.5, Math.max(0, num(l, "misregister", 0.15))) * cellPx;
+        const screens: Screen[] = [];
+        rgbs.forEach((rgb, k) => {
+          const rng = mulberry32(mixSeed(seed, k)), sx = mis * (rng() - 0.5) * 2, sy = mis * (rng() - 0.5) * 2;
+          if (rgb) screens.push({ deg: angle + OFFSET_ANGLES[k], dx: sx, dy: sy, rgb, coverage });
+        });
+        if (screens.length > 0) drawScreens(ctx, region.x0, region.y0, rw, rh, cellPx, screens, false, screens.length > 1 || x.pixel === true, null, null);
+      } else {
+        const tint = mode === "benday" && rgbs.length > 1 ? rgbs[1] : null;
+        if (rgbs[0]) drawScreens(ctx, region.x0, region.y0, rw, rh, cellPx, [{ deg: angle, dx: 0, dy: 0, rgb: rgbs[0], coverage }], mode === "screen-lines", tint !== null || x.pixel === true, tint, grade);
+        else if (tint) { ctx.fillStyle = `rgb(${tint.join(",")})`; ctx.fillRect(region.x0, region.y0, rw, rh); }
+      }
+    },
+  },
   {
     type: "image",
     tier: "contrib",
@@ -1299,6 +1517,76 @@ export const PRIMITIVES: PrimitiveDef[] = [
         ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = p.fg;
         ctx.fillRect(0, 0, d.width, d.height); ctx.restore();
       }
+    },
+  },
+  {
+    type: "burst",
+    tier: "contrib",
+    category: "motion",
+    description:
+      "a jagged comic starburst (spec 033) with fill and outline roles, an optional shockwave ring and speed lines: static behind lettering, pulsing with the level, or an impact shown while the onset is strong, with a rate-limited inversion",
+    params: {
+      x: { type: "number", min: 0, max: 1, default: 0.5, desc: "centre x, 0..1" },
+      y: { type: "number", min: 0, max: 1, default: 0.5, desc: "centre y, 0..1" },
+      size: { type: "number", min: 0.05, max: 1.5, default: 0.4, desc: "outer diameter, a fraction of the frame's shorter side" },
+      spikes: { type: "number", min: 6, max: 48, default: 16, desc: "points (whole number)" },
+      jag: { type: "number", min: 0, max: 0.9, default: 0.35, desc: "spike depth: inner radius = outer × (1 − jag)" },
+      rotation: { type: "number", min: 0, max: 360, default: 0, desc: "degrees" },
+      fill: { type: "string", default: "accent", maxLen: 16, example: "accent", desc: "fill role (bg, fg, accent, fg2 or a `roles` / profile name), or none" },
+      outline: { type: "string", default: "fg", maxLen: 16, example: "fg", desc: "outline role, or none" },
+      outlineWidth: { type: "number", min: 0, max: 0.05, default: 0.012, desc: "outline width, a fraction of the shorter side" },
+      ring: { type: "boolean", default: false, desc: "a shockwave ring (with drive beat it expands as the onset falls)" },
+      lines: { type: "boolean", default: false, desc: "radial speed lines from the burst's edge to the frame's edge" },
+      drive: { type: "enum", values: ["level", "beat", "none"], default: "level", desc: "level: always drawn, size 0.85–1 with the signal; beat: drawn while the onset strength (beat, else amplitude) is at or above threshold, sized by it; none: static" },
+      threshold: { type: "number", min: 0.05, max: 1, default: 0.6, desc: "beat: the strength at which it shows" },
+      invert: { type: "boolean", default: false, desc: "beat: invert inside the burst on a hit, only in the first 40 ms of each half second; never with reduced flicker" },
+    },
+    draw(ctx, d, f, l, p, x) {
+      const S = Math.min(d.width, d.height), drive = str(l, "drive", "level");
+      const strength = f.beat ?? f.amplitude, threshold = num(l, "threshold", 0.6);
+      if (drive === "beat" && strength < threshold) return;
+      const scale = drive === "level" ? 0.85 + 0.15 * f.amplitude : drive === "beat" ? Math.min(1, strength) : 1;
+      const r0 = (num(l, "size", 0.4) * S) / 2, r = r0 * scale;
+      const cx = num(l, "x", 0.5) * d.width, cy = num(l, "y", 0.5) * d.height;
+      const spikes = Math.round(Math.min(48, Math.max(6, num(l, "spikes", 16)))), jag = Math.min(0.9, Math.max(0, num(l, "jag", 0.35)));
+      const fill = inkOf(p, str(l, "fill", "accent")), outline = inkOf(p, str(l, "outline", "fg"));
+      // Reduced flicker softens only what pops in (drive beat): it eases in up to
+      // 60% alpha with a half-width outline, and never inverts.
+      const soft = x.reducedFlicker && drive === "beat";
+      const lw = num(l, "outlineWidth", 0.012) * S * (soft ? 0.5 : 1);
+      const seed = x.layerSeed ?? x.seed;
+      const invert = bool(l, "invert") && drive === "beat" && !x.reducedFlicker && f.t * 2 - Math.floor(f.t * 2) < 0.04;
+      ctx.save();
+      if (soft) ctx.globalAlpha = 0.6 * Math.min(1, (strength - threshold) / 0.15 + 0.25);
+      const lineInk = outline ?? p.fg;
+      if (bool(l, "lines")) {
+        // One path of speed lines, between the spikes, from the edge to past the frame.
+        const far = Math.hypot(d.width, d.height), rot = (num(l, "rotation", 0) * Math.PI) / 180 - Math.PI / 2;
+        ctx.beginPath();
+        for (let k = 0; k < spikes; k++) {
+          const a = rot + ((k + 0.5) / spikes) * Math.PI * 2;
+          ctx.moveTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+          ctx.lineTo(cx + far * Math.cos(a), cy + far * Math.sin(a));
+        }
+        ctx.strokeStyle = lineInk; ctx.lineWidth = Math.max(1, lw * 0.6); ctx.stroke();
+      }
+      if (bool(l, "ring")) {
+        const rr = drive === "beat" ? r0 * (1 + (1 - Math.min(1, strength))) : r0 * 1.15;
+        ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.strokeStyle = lineInk; ctx.lineWidth = Math.max(1, lw); ctx.stroke();
+      }
+      burstPath(ctx, cx, cy, r, spikes, jag, num(l, "rotation", 0), seed);
+      if (invert) {
+        // As flash: a difference inversion in monochrome, a strong foreground
+        // wash when an accent colour would leave the palette triangle.
+        ctx.save(); ctx.clip();
+        if (p.accent === p.fg) { ctx.globalCompositeOperation = "difference"; ctx.fillStyle = "white"; }
+        else { ctx.globalAlpha = 0.85; ctx.fillStyle = p.fg; }
+        ctx.fillRect(cx - r * 1.2, cy - r * 1.2, r * 2.4, r * 2.4);
+        ctx.restore();
+      } else if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (outline && lw > 0) { ctx.strokeStyle = outline; ctx.lineWidth = lw; ctx.lineJoin = "miter"; ctx.stroke(); }
+      ctx.restore();
     },
   },
   {
@@ -4211,7 +4499,7 @@ export function buildJsonSchema(subset: PrimitiveDef[]) {
         maxProperties: 16,
       },
       pixelAspect: { type: "number", minimum: 0.5, maximum: 2 },
-      profile: { type: "string", enum: [...PROFILE_NAMES], description: "a named palette profile, honoured in creative mode: gameboy-dmg (the four DMG greens) or genesis (every colour on the 9-bit, 512-colour grid)" },
+      profile: { type: "string", enum: [...PROFILE_NAMES], description: "a named palette profile, honoured in creative mode: gameboy-dmg (the four DMG greens), genesis (every colour on the 9-bit, 512-colour grid) or pop (paper, ink and flat process red, blue, yellow, cyan and magenta)" },
       pixelMode: { type: "boolean", description: "whole-pixel drawing: camera offsets rounded, no smoothing, whole-pixel edges in bars, hbars, rings, emitter, particles and image" },
       plugins: {
         type: "object",

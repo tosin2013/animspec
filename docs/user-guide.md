@@ -627,11 +627,54 @@ with `creative: true`; without it the frame stays black and white, exactly as wi
   drawn in its own colours lands on the 512-colour 9-bit grid (each channel one of 0, 36, 73,
   109, 146, 182, 219, 255), and image transparency is on or off, as on the hardware. The
   64-colours-on-screen ceiling is yours to keep: animspec does not count image colours.
+- **`pop`** (spec 033): flat process inks on paper, for comic and pop-art pages. A white
+  background is paper (`#fff8e7`) with black ink (`#111111`); black inverts the two. The accent
+  is process red (`#e4202a`) and `fg2` blue (`#1f5fd1`), and the profile supplies the named roles
+  `yellow` (`#ffd400`), `red`, `blue`, `cyan` (`#00a0e0`) and `magenta` (`#e0157a`) to any
+  primitive that takes role names (`dither`, `grid`, `halftone`, `burst`). A transparent
+  background keeps black and white for the lift and still sets the accent and named colours.
 - The spec's own `accent` and `roles` win over the profile's (and are snapped under `genesis`).
 - Fixed greys in primitives (grid lines, LED off-dots, the tetris grid, legacy sprite shades)
   follow the profile: a background-to-ink mix snapped to the nearest profile colour.
 - Antialiased primitives (text, curves) still blend between profile colours at their edges.
   animspec does not quantise the finished frame; that is a finish (Motion Studio, #90).
+
+#### Print art
+
+Spec 033 (0.18.0) adds the vocabulary of print: `halftone` screens, the `burst` starburst and the
+`pop` profile above. A pop page (creative mode):
+
+```json
+{ "profile": "pop", "background": "white", "layers": [
+  { "type": "halftone", "mode": "benday", "colors": "red", "level": 0.4, "x1": 0.5, "drive": "none" },
+  { "type": "halftone", "mode": "benday", "colors": "blue", "level": 0.3, "x0": 0.5, "drive": "none" },
+  { "type": "burst", "x": 0.72, "y": 0.35, "size": 0.45, "fill": "yellow", "lines": true, "drive": "none" },
+  { "type": "stickman", "action": "point", "x": 0.3, "style": "bold" } ] }
+```
+
+- **`halftone` modes**: `benday` (uniform dots, the flat tint of mid-century comics; a second
+  `colors` role fills behind the dots), `tone` (dots grow along `direction`), `offset` (up to
+  four opaque colour screens at `angle` −30, +30, −45 and +0, each shifted by a seeded
+  `misregister`), and the manga screentones `screen-dots` and `screen-lines` (one ink; graded
+  when `direction` is set). The region is `x0`, `y0`, `x1`, `y1`, as for `dither`. The grid is
+  fixed to the frame, so two regions with the same params meet on one continuous screen.
+- **An offset print**: `{ "type": "halftone", "mode": "offset", "cell": 0.04, "level": 0.3 }`
+  under `pop` stacks cyan, magenta, yellow and ink screens (without the profile: accent, `fg2`
+  and ink). Screens cover one another rather than blending, so every solid pixel stays a
+  palette colour.
+- **A screentone scene** (black and white):
+  `{ "type": "halftone", "mode": "screen-lines", "cell": 0.012, "angle": 30, "level": 0.4, "direction": "radial" }`.
+- **Signal**: with `drive: "level"` a screen's coverage breathes within a tenth of `level`
+  (offset, half that) and the grid never moves; `drive: "none"` is static.
+- **`burst`**: `drive: "none"` is a static star behind lettering; `level` pulses gently;
+  `beat` shows the burst only while the onset strength (`beat`, else `amplitude`) is at or above
+  `threshold`, sized by it, with the `ring` expanding as the onset falls. `invert` inverts inside
+  the burst, but only in the first 40 ms of each half second, and never with reduced flicker,
+  which also eases a beat burst in at 60% alpha. It replaces the impact frame of #143.
+- **Camera motion over a screen**: a fast pan or zoom across a fine dot or line screen strobes,
+  because every dot edge crosses pixels at once. Prefer slow push-ins (a few percent over a
+  shot), cuts or dissolves, and keep screens out of whip pans. animspec does not limit the
+  camera; this is the author's and the host's choice.
 
 Every primitive lists its params, defaults and ranges in [VOCABULARY.md](../VOCABULARY.md). The [gallery](../gallery/) shows one rendered thumbnail per primitive, so you can browse before you write.
 
