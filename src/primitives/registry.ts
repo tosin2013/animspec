@@ -552,7 +552,71 @@ export function dotRadius(c: number, s: number): number {
 }
 
 /** One halftone screen (spec 033): its angle, seeded shift, ink and coverage (per cell when graded). */
-interface Screen { deg: number; dx: number; dy: number; rgb: [number, number, number]; coverage: number }
+interface Screen { deg: number; dx: number; dy: number; rgb: [number, number, number]; coverage: number; cos?: number; sin?: number }
+
+/** Largest repeating tile, in pixels per side, that halftone draws as a pattern. */
+const HALFTONE_MAX_TILE = 1024;
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+/**
+ * A screen's lattice snapped to whole pixels (spec 033): basis vectors (a, b) and (−b, a) with
+ * integer a, b near cell·(cos, sin) of the angle. The pattern then repeats exactly every `period`
+ * pixels across and down, so it is drawn as one tile repeated. Of the vectors within two pixels,
+ * the closest in spacing plus arc (angle error × cell) wins, unless one with a tile at most
+ * HALFTONE_MAX_TILE is within 0.75 px of it. Spacing stays within about half a pixel, except near
+ * the 2 px minimum, which no snapped vector goes under.
+ */
+export function snapLattice(deg: number, cellPx: number): { cos: number; sin: number; cell: number; period: number } {
+  const t = (deg * Math.PI) / 180, A = Math.round(cellPx * Math.cos(t)), B = Math.round(cellPx * Math.sin(t));
+  type Cand = { a: number; b: number; err: number; period: number };
+  let best: Cand | null = null, bestTile: Cand | null = null;
+  for (let a = A - 2; a <= A + 2; a++) for (let b = B - 2; b <= B + 2; b++) {
+    const len = Math.hypot(a, b);
+    if (len < 2) continue; // the 2 px minimum spacing holds after snapping
+    const da = Math.atan2(b, a) - t, dt = Math.atan2(Math.sin(da), Math.cos(da));
+    const err = Math.abs(len - cellPx) + Math.abs(dt) * cellPx, period = (a * a + b * b) / gcd(Math.abs(a), Math.abs(b));
+    const c = { a, b, err, period };
+    if (!best || err < best.err) best = c;
+    if (period <= HALFTONE_MAX_TILE && (!bestTile || err < bestTile.err)) bestTile = c;
+  }
+  const pick = bestTile && best && bestTile.err <= best.err + 0.75 ? bestTile : best!;
+  const len = Math.hypot(pick.a, pick.b);
+  return { cos: pick.a / len, sin: pick.b / len, cell: len, period: pick.period };
+}
+
+/**
+ * One uniform screen drawn from a repeating tile (spec 033). The tile is computed for frame
+ * coordinates 0..period, then laid out by copying: each of the first `period` rows is its tile row
+ * repeated across (copyWithin doubling), and every later row copies the row `period` above, since
+ * the lattice repeats there. The result goes in with one putImageData and one drawImage, as
+ * `dither` does. Pixels without ink stay transparent, so screens drawn in turn stack with the
+ * topmost on top (R5).
+ */
+function drawTile(
+  ctx: CanvasRenderingContext2D, rx0: number, ry0: number, rw: number, rh: number, sc: Screen,
+  snap: { cos: number; sin: number; cell: number; period: number }, lines: boolean, hard: boolean,
+): void {
+  const P = snap.period, r0 = lines ? Math.min(1, Math.max(0, sc.coverage)) * snap.cell : dotRadius(sc.coverage, snap.cell);
+  const tile = new Uint32Array(P * P);
+  const pack = (al: number) => new Uint32Array(Uint8Array.from([sc.rgb[0], sc.rgb[1], sc.rgb[2], al]).buffer)[0];
+  const L = Uint32Array.from({ length: 256 }, (_, al) => pack(al));
+  screenFrame(tile, P, P, 0, 0, sc.dx, sc.dy, snap.cos, snap.sin, snap.cell, r0, lines, hard, L, 0, null);
+  const off = createCanvas(rw, rh), octx = off.getContext("2d"), img = octx.createImageData(rw, rh);
+  const words = new Uint32Array(img.data.buffer, img.data.byteOffset, rw * rh);
+  const ox = ((rx0 % P) + P) % P;
+  for (let y = 0; y < rh; y++) {
+    const row = y * rw;
+    if (y >= P) { words.copyWithin(row, row - P * rw, row - P * rw + rw); continue; }
+    const t = (((ry0 + y) % P) + P) % P * P;
+    const first = Math.min(rw, P - ox);
+    words.set(tile.subarray(t + ox, t + ox + first), row);
+    let filled = first;
+    if (filled < rw) { const n = Math.min(rw - filled, ox); words.set(tile.subarray(t, t + n), row + filled); filled += n; }
+    while (filled < rw) { const n = Math.min(filled, rw - filled); words.copyWithin(row + filled, row, row + n); filled += n; }
+  }
+  octx.putImageData(img, 0, 0);
+  (ctx as unknown as { drawImage: (img: unknown, x: number, y: number) => void }).drawImage(off, rx0, ry0);
+}
 
 /**
  * A single screen over the whole buffer (spec 033), for drawScreens: the common case, in its own
@@ -635,7 +699,7 @@ function drawScreens(
   const sizeOf = (c: number) => size[Math.round(Math.min(1, Math.max(0, c)) * N)];
   const geo = screens.map((sc) => {
     const rad = (sc.deg * Math.PI) / 180;
-    return { cos: Math.cos(rad), sin: Math.sin(rad), r0: sizeOf(sc.coverage) };
+    return { cos: sc.cos ?? Math.cos(rad), sin: sc.sin ?? Math.sin(rad), r0: sizeOf(sc.coverage) };
   });
   const off = createCanvas(rw, rh), octx = off.getContext("2d"), img = octx.createImageData(rw, rh), data = img.data;
   const lastU = new Float64Array(screens.length), lastV = new Float64Array(screens.length), lastR = new Float64Array(screens.length);
@@ -1070,6 +1134,15 @@ export const PRIMITIVES: PrimitiveDef[] = [
         : gdir === "radial" ? (gx: number, gy: number) => Math.hypot(gx - cx, gy - cy) / half
         : (_gx: number, gy: number) => (gy - region.y0) / rh;
       const rgbs = inks.map((c) => (c ? rgbOfColour(c) : null));
+      // Each screen on its lattice snapped to whole pixels: uniform screens as a repeating tile,
+      // graded ones (and tiles bigger than the region) pixel by pixel on the same lattice.
+      const paint = (sc: Screen, lines: boolean, hard: boolean, tint: [number, number, number] | null, g: typeof grade) => {
+        const snap = snapLattice(sc.deg, cellPx), on: Screen = { ...sc, cos: snap.cos, sin: snap.sin };
+        if (g === null && snap.period <= HALFTONE_MAX_TILE && snap.period * snap.period < rw * rh) {
+          if (tint) { ctx.fillStyle = `rgb(${tint.join(",")})`; ctx.fillRect(region.x0, region.y0, rw, rh); }
+          drawTile(ctx, region.x0, region.y0, rw, rh, on, snap, lines, hard);
+        } else drawScreens(ctx, region.x0, region.y0, rw, rh, snap.cell, [on], lines, hard, tint, g);
+      };
       if (mode === "offset") {
         // Research R5: opaque screens in order, each shifted by its own seeded offset.
         const seed = x.layerSeed ?? x.seed, mis = Math.min(0.5, Math.max(0, num(l, "misregister", 0.15))) * cellPx;
@@ -1078,10 +1151,10 @@ export const PRIMITIVES: PrimitiveDef[] = [
           const rng = mulberry32(mixSeed(seed, k)), sx = mis * (rng() - 0.5) * 2, sy = mis * (rng() - 0.5) * 2;
           if (rgb) screens.push({ deg: angle + OFFSET_ANGLES[k], dx: sx, dy: sy, rgb, coverage });
         });
-        if (screens.length > 0) drawScreens(ctx, region.x0, region.y0, rw, rh, cellPx, screens, false, screens.length > 1 || x.pixel === true, null, null);
+        for (const sc of screens) paint(sc, false, screens.length > 1 || x.pixel === true, null, null);
       } else {
         const tint = mode === "benday" && rgbs.length > 1 ? rgbs[1] : null;
-        if (rgbs[0]) drawScreens(ctx, region.x0, region.y0, rw, rh, cellPx, [{ deg: angle, dx: 0, dy: 0, rgb: rgbs[0], coverage }], mode === "screen-lines", tint !== null || x.pixel === true, tint, grade);
+        if (rgbs[0]) paint({ deg: angle, dx: 0, dy: 0, rgb: rgbs[0], coverage }, mode === "screen-lines", tint !== null || x.pixel === true, tint, grade);
         else if (tint) { ctx.fillStyle = `rgb(${tint.join(",")})`; ctx.fillRect(region.x0, region.y0, rw, rh); }
       }
     },

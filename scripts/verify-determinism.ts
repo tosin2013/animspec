@@ -1382,6 +1382,16 @@ const CROSS_TYPE_TOLERANCE = 8;
     let outside = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const inside = x >= W * 0.25 && x < W * 0.75 && y >= H * 0.25 && y < H * 0.75; if (!inside && at(d, W, x, y) !== "255,255,255") outside++; }
     check("halftone: nothing is drawn outside the region", outside === 0, `${outside} px`);
   }
+  {
+    // A region smaller than one tile (110 px here; the tile is 16 x 16) is drawn pixel by pixel;
+    // the full frame from repeated tiles.
+    // Both use the same snapped lattice, so the region's pixels match the full frame's (a level of
+    // rounding allowed on smooth edges).
+    const full = mono({ drive: "none" }), part = mono({ drive: "none", x0: 0.5, x1: 0.51, y0: 0.5, y1: 0.52 });
+    const xa = Math.round(0.5 * W), xb = Math.round(0.51 * W), ya = Math.round(0.5 * H), yb = Math.round(0.52 * H);
+    let worst = 0; for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) for (let c = 0; c < 3; c++) { const i = (y * W + x) * 4 + c; worst = Math.max(worst, Math.abs(full[i] - part[i])); }
+    check("halftone: tiled and pixel-by-pixel screens agree", worst <= 2 && (xb - xa) * (yb - ya) > 0, `max difference ${worst}`);
+  }
   check("halftone: two abutting regions share one continuous grid", hash(rend({ background: "white", layers: [{ type: "halftone", drive: "none", x1: 0.5 }, { type: "halftone", drive: "none", x0: 0.5 }] }, W, H, { creative: false })) === hash(mono({})));
   {
     const fw = 1920, fh = 1080, bad: string[] = []; // the reference size (research R3: the bounds hold at the defaults)
