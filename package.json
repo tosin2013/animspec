@@ -49,7 +49,7 @@
     "verify:determinism": "tsx scripts/verify-determinism.ts",
     "golden:update": "tsx scripts/golden-update.ts",
     "fonts:generate": "tsx scripts/generate-fonts.ts",
-    "verify:gates": "tsx scripts/verify-gates.ts",
+    "verify:gates": "node --expose-gc --import tsx scripts/verify-gates.ts",
     "vocab:record": "tsx scripts/vocabulary-record.ts",
     "icons:generate": "tsx scripts/generate-icons.ts",
     "gallery:generate": "tsx scripts/generate-gallery.ts",

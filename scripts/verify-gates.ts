@@ -60,6 +60,14 @@ const registryTypes = new Set(PRIMITIVES.map((p) => p.type));
 const runPurityGate: GateFn = (defs) => defs.map((def) => V.checkPurity(asChecked(def), ICON_CWD_LAYERS[def.type]));
 const runPaletteGate: GateFn = (defs) => defs.map((def) => V.checkPalette(asChecked(def)));
 const runReactivityGate: GateFn = (defs) => defs.map((def) => V.checkReactivity(asChecked(def)));
+// Canvas pixel memory lives outside V8's heap and is only released by finalizers that run when the event
+// loop turns. A fully synchronous gate run never turns it: on a 16 GB CI runner the process had grown to
+// 15.7 GB by the budget gate, and every fresh buffer was slow to write. settle() yields, collects and
+// yields again between primitives, so memory stays flat; what is measured is unchanged.
+const gcNow = (globalThis as { gc?: () => void }).gc;
+if (!gcNow) console.log("  warn  run with node --expose-gc: canvas memory is not collected between gates");
+const tick = () => new Promise<void>((r) => setImmediate(r));
+const settle = async () => { await tick(); gcNow?.(); await tick(); };
 const runBudgetGate: GateFn = (defs) => defs.map((def) => V.checkBudget(asChecked(def), (m) => { if (registryTypes.has(def.type)) budgetReport.set(def.type, m); }));
 
 // ---- registered gates ------------------------------------------------------
@@ -224,7 +232,8 @@ function offPaletteExact(layer: Record<string, unknown>, palette: { bg: string; 
 const failures: GateResult[] = [];
 
 for (const [gate, run] of Object.entries(GATES) as [GateName, GateFn][]) {
-  const results = run(PRIMITIVES);
+  const results: GateResult[] = [];
+  for (const def of PRIMITIVES) { await settle(); results.push(...run([def])); }
   const passed = results.filter((r) => r.pass).length;
   for (const r of results) if (!r.pass) {
     failures.push(r);
