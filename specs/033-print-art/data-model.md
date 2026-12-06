@@ -23,7 +23,7 @@ Category `structure`, tier `contrib`. Params:
 |---|---|---|---|---|
 | `mode` | enum | `benday`, `tone`, `offset`, `screen-dots`, `screen-lines` | `benday` | which screen |
 | `cell` | number | 0.004–0.1 | 0.02 | dot or line spacing, as a fraction of the frame's shorter side; never under 2 px (the user guide suggests 0.012 for screentone) |
-| `angle` | number | 0–180 | 45 | screen angle, in degrees; offset draws its screens at `angle` − 30, + 30, − 45 and + 0, which is 15°, 75°, 0° and 45° at the default |
+| `angle` | number | 0–180 | 45 | screen angle, in degrees (with `cell`, snapped to the nearest whole-pixel lattice: research R1); offset draws its screens at `angle` − 30, + 30, − 45 and + 0, which is 15°, 75°, 0° and 45° at the default |
 | `level` | number | 0–1 | 0.35 | ink coverage (tone and graded screentone: coverage at the full end) |
 | `colors` | string | 1–4 role names | empty (auto: `fg`; offset: the R5 default) | ink roles: bg, fg, accent, fg2, or a `roles` / profile name; a name no palette supplies draws in `fg` |
 | `direction` | enum | `none`, `vertical`, `horizontal`, `radial` | `none` | gradient from empty to `level`: down, rightward, or outward from the region's centre; offset ignores it; tone always grades, so `none` means vertical for tone |

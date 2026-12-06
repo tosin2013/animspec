@@ -33,6 +33,17 @@ dots never split a dot, so there are no seams where the dot size changes. Both p
 **Alternatives considered**: a per-pixel shader (too slow, and harder to keep inside the triangle once antialiased);
 one big path (far too slow in Skia); one `drawImage` per dot (over 3,000 operations at the default cell size).
 
+**Refinement after merge (0.18.0 release check)**: on CI's x64 runners the full-frame per-pixel loop measured 23 to
+253 ms at the default, against `dither`'s 17 to 28 ms: when the runner is busy, V8's background compiler finishes late
+and the loop runs for several frames on slower tiers. Each screen's lattice is now snapped to whole pixels: basis
+vectors (a, b) and (−b, a) with integer a, b near `cell`·(cos, sin) of the angle (`snapLattice`; spacing stays within
+a pixel and never under 2 px, the angle within about a degree at the default cell, a few degrees at small cells). The screen then repeats exactly every
+(a² + b²) / gcd(a, b) pixels across and down (32 at the default), so one tile is computed per frame and laid out with
+typed-array copies, then drawn with one `putImageData` and one `drawImage`, as `dither` is: about 4 ms at 1080p
+locally, below `dither`. Graded screens, and tiles larger than the region, are drawn pixel by pixel on the same snapped
+lattice; a determinism check compares the two paths. Canvas patterns were measured and rejected: a 1080p pattern fill
+costs about 38 ms once flushed.
+
 ## R2. Where the grid is anchored
 
 **Decision**: every screen's lattice is anchored at the frame origin (0, 0) and rotated about it, never at the region.

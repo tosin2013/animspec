@@ -657,7 +657,10 @@ Spec 033 (0.18.0) adds the vocabulary of print: `halftone` screens, the `burst` 
   four opaque colour screens at `angle` −30, +30, −45 and +0, each shifted by a seeded
   `misregister`), and the manga screentones `screen-dots` and `screen-lines` (one ink; graded
   when `direction` is set). The region is `x0`, `y0`, `x1`, `y1`, as for `dither`. The grid is
-  fixed to the frame, so two regions with the same params meet on one continuous screen.
+  fixed to the frame, so two regions with the same params meet on one continuous screen. Each
+  screen's spacing and angle are snapped to the nearest whole-pixel grid (within a pixel, never under
+  2 px; the angle within about a degree at the default cell), so the screen repeats exactly and draws
+  fast.
 - **An offset print**: `{ "type": "halftone", "mode": "offset", "cell": 0.04, "level": 0.3 }`
   under `pop` stacks cyan, magenta, yellow and ink screens (without the profile: accent, `fg2`
   and ink). Screens cover one another rather than blending, so every solid pixel stays a
