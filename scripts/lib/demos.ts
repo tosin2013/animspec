@@ -19,6 +19,15 @@ export interface Demo {
 }
 
 export const DEMOS: Record<string, Demo> = {
+  // Spec 033: a radial halftone tone, and a starburst with its ring and speed lines.
+  "halftone": {
+    layer: { mode: "tone", direction: "radial", level: 0.7, cell: 0.03 },
+    fullIndex: 12,
+  },
+  "burst": {
+    layer: { ring: true, lines: true, size: 0.55 },
+    fullIndex: 12,
+  },
   // Spec 027: the versus bars mid-fight, the left side hit with a visible damage tail.
   "versus-bars": {
     layer: { y: 0.12, height: 0.09, angle: 12 },

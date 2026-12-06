@@ -174,6 +174,64 @@ Rendered with `npm run showcase:generate`
   </figure>
 </div>
 
+## Added in 0.18.0
+
+<div class="cards">
+  <figure class="card">
+    <img src="/showcase/pop-print.gif" alt="Pop print" loading="lazy">
+    <figcaption>
+      <h3>Pop print</h3>
+      <p><code>profile: &quot;pop&quot;</code> with two Ben-Day <code>halftone</code> regions on one continuous grid, an offset strip, a <code>burst</code> with speed lines that pulses with the level, and a bold <code>stickman</code> pointing at it. The dots breathe within a tenth of their level; the grid never moves.</p>
+      <details><summary>Spec</summary><pre v-pre>{
+ &quot;background&quot;: &quot;white&quot;,
+ &quot;profile&quot;: &quot;pop&quot;,
+ &quot;layers&quot;: [
+  {
+   &quot;type&quot;: &quot;halftone&quot;,
+   &quot;colors&quot;: &quot;red&quot;,
+   &quot;level&quot;: 0.4,
+   &quot;x1&quot;: 0.5,
+   &quot;y1&quot;: 0.75
+  },
+  {
+   &quot;type&quot;: &quot;halftone&quot;,
+   &quot;colors&quot;: &quot;blue&quot;,
+   &quot;level&quot;: 0.3,
+   &quot;x0&quot;: 0.5,
+   &quot;y1&quot;: 0.75
+  },
+  {
+   &quot;type&quot;: &quot;halftone&quot;,
+   &quot;mode&quot;: &quot;offset&quot;,
+   &quot;cell&quot;: 0.04,
+   &quot;level&quot;: 0.3,
+   &quot;y0&quot;: 0.75
+  },
+  {
+   &quot;type&quot;: &quot;burst&quot;,
+   &quot;x&quot;: 0.68,
+   &quot;y&quot;: 0.38,
+   &quot;size&quot;: 0.5,
+   &quot;fill&quot;: &quot;yellow&quot;,
+   &quot;lines&quot;: true,
+   &quot;drive&quot;: &quot;level&quot;
+  },
+  {
+   &quot;type&quot;: &quot;stickman&quot;,
+   &quot;action&quot;: &quot;point&quot;,
+   &quot;x&quot;: 0.25,
+   &quot;y&quot;: 0.72,
+   &quot;scale&quot;: 0.55,
+   &quot;targetX&quot;: 0.6,
+   &quot;targetY&quot;: 0.35,
+   &quot;style&quot;: &quot;bold&quot;
+  }
+ ]
+}</pre></details>
+    </figcaption>
+  </figure>
+</div>
+
 ## Added in 0.10.0
 
 <div class="cards">

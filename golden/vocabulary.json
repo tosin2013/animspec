@@ -159,10 +159,15 @@
       "version": 32,
       "hash": "c947fbdab0e354480176b15c77ebfa5a0a8a1eabae8c54bce94072fa5ad4dcb4",
       "summary": "image loop repeat/once/pingpong for sprite sheets (#173); the default reproduces every existing frame"
+    },
+    {
+      "version": 33,
+      "hash": "9884586601099767af1e3a343318ecfa58b3f525414835f4812cabfe3e905d71",
+      "summary": "halftone, burst and the pop profile"
     }
   ],
   "current": {
-    "version": 32,
+    "version": 33,
     "primitives": [
       {
         "type": "grid",
@@ -347,6 +352,94 @@
             "type": "number",
             "min": 1,
             "max": 8,
+            "default": 1
+          },
+          "drive": {
+            "type": "enum",
+            "values": [
+              "level",
+              "none"
+            ],
+            "default": "level"
+          }
+        }
+      },
+      {
+        "type": "halftone",
+        "tier": "contrib",
+        "params": {
+          "mode": {
+            "type": "enum",
+            "values": [
+              "benday",
+              "tone",
+              "offset",
+              "screen-dots",
+              "screen-lines"
+            ],
+            "default": "benday"
+          },
+          "cell": {
+            "type": "number",
+            "min": 0.004,
+            "max": 0.1,
+            "default": 0.02
+          },
+          "angle": {
+            "type": "number",
+            "min": 0,
+            "max": 180,
+            "default": 45
+          },
+          "level": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.35
+          },
+          "colors": {
+            "type": "string",
+            "maxLen": 80,
+            "default": ""
+          },
+          "direction": {
+            "type": "enum",
+            "values": [
+              "none",
+              "vertical",
+              "horizontal",
+              "radial"
+            ],
+            "default": "none"
+          },
+          "misregister": {
+            "type": "number",
+            "min": 0,
+            "max": 0.5,
+            "default": 0.15
+          },
+          "x0": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0
+          },
+          "y0": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0
+          },
+          "x1": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 1
+          },
+          "y1": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
             "default": 1
           },
           "drive": {
@@ -927,6 +1020,91 @@
             "min": 0.1,
             "max": 1,
             "default": 0.6
+          }
+        }
+      },
+      {
+        "type": "burst",
+        "tier": "contrib",
+        "params": {
+          "x": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "min": 0,
+            "max": 1,
+            "default": 0.5
+          },
+          "size": {
+            "type": "number",
+            "min": 0.05,
+            "max": 1.5,
+            "default": 0.4
+          },
+          "spikes": {
+            "type": "number",
+            "min": 6,
+            "max": 48,
+            "default": 16
+          },
+          "jag": {
+            "type": "number",
+            "min": 0,
+            "max": 0.9,
+            "default": 0.35
+          },
+          "rotation": {
+            "type": "number",
+            "min": 0,
+            "max": 360,
+            "default": 0
+          },
+          "fill": {
+            "type": "string",
+            "maxLen": 16,
+            "default": "accent"
+          },
+          "outline": {
+            "type": "string",
+            "maxLen": 16,
+            "default": "fg"
+          },
+          "outlineWidth": {
+            "type": "number",
+            "min": 0,
+            "max": 0.05,
+            "default": 0.012
+          },
+          "ring": {
+            "type": "boolean",
+            "default": false
+          },
+          "lines": {
+            "type": "boolean",
+            "default": false
+          },
+          "drive": {
+            "type": "enum",
+            "values": [
+              "level",
+              "beat",
+              "none"
+            ],
+            "default": "level"
+          },
+          "threshold": {
+            "type": "number",
+            "min": 0.05,
+            "max": 1,
+            "default": 0.6
+          },
+          "invert": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

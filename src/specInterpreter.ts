@@ -1,5 +1,5 @@
 import { createCanvas, type CanvasRenderingContext2D } from "@napi-rs/canvas";
-import { applyBindings, getPrimitive, profilePalette, sanitizeRoles, type Dimensions, type Palette, type DrawContext, type ProfileName } from "./primitives/registry.js";
+import { applyBindings, getPrimitive, profilePalette, PROFILE_NAMES, sanitizeRoles, type Dimensions, type Palette, type DrawContext, type ProfileName } from "./primitives/registry.js";
 import { resolveFontFamily } from "./fonts/index.js";
 import { mixSeed, mulberry32 } from "./rng.js";
 import type { SignalFrame } from "./types.js";
@@ -35,7 +35,8 @@ export interface AnimSpec {
   /**
    * Spec 028: a named palette profile, honoured only in creative mode.
    * gameboy-dmg sets the palette to the four DMG greens; genesis snaps every
-   * colour to the 9-bit grid. The spec's own accent and roles win.
+   * colour to the 9-bit grid; pop (spec 033) sets paper, ink and flat process
+   * colours. The spec's own accent and roles win.
    */
   profile?: ProfileName;
   /** Spec 022: declared image assets (id → sha256 and size); the host supplies the bitmaps. */
@@ -161,7 +162,7 @@ export function drawSpec(
   // them the palette is exactly the three built-ins.
   const roles = opts.creative && spec.roles !== undefined ? sanitizeRoles(spec.roles).roles : {};
   // A palette profile (spec 028) replaces or snaps the palette, in creative mode only.
-  const profile = opts.creative && (spec.profile === "gameboy-dmg" || spec.profile === "genesis") ? spec.profile : undefined;
+  const profile = opts.creative && (PROFILE_NAMES as readonly unknown[]).includes(spec.profile) ? spec.profile : undefined;
   const palette: Palette = profile
     ? profilePalette(profile, bg, fg, transparent, spec.accent, roles)
     : Object.keys(roles).length ? { bg, fg, accent, roles } : { bg, fg, accent };

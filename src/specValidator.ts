@@ -1,5 +1,5 @@
 import type { AnimSpec, CameraShake, CameraSpec, Clip, Transition } from "./specInterpreter.js";
-import { PROFILE_NAMES, type ProfileName, getPrimitive, parseBreaks, parseDitherColors, parseRoleList, GRID_MAX_COLORS, parsePattern, sanitizeBind, sanitizeRoles, sanitizeLayer, buildJsonSchema, VOCABULARY_VERSION, PRIMITIVES } from "./primitives/registry.js";
+import { PROFILE_NAMES, type ProfileName, getPrimitive, parseBreaks, parseDitherColors, parseRoleList, GRID_MAX_COLORS, HALFTONE_MAX_COLORS, parsePattern, sanitizeBind, sanitizeRoles, sanitizeLayer, buildJsonSchema, VOCABULARY_VERSION, PRIMITIVES } from "./primitives/registry.js";
 import { isFontKey } from "./fonts/index.js";
 import { sanitizeAssets, type AssetRecord } from "./assets.js";
 import { parseExternalType, registeredPlugin, sanitizePlugins } from "./plugins.js";
@@ -131,7 +131,7 @@ export function validateAnimSpec(input: unknown): ValidationResult {
   let profile: ProfileName | undefined;
   if (obj.profile !== undefined) {
     if (PROFILE_NAMES.includes(obj.profile as ProfileName)) profile = obj.profile as ProfileName;
-    else errors.push(`profile dropped (must be ${PROFILE_NAMES.join(" or ")})`);
+    else errors.push(`profile dropped (must be ${PROFILE_NAMES.slice(0, -1).join(", ")} or ${PROFILE_NAMES[PROFILE_NAMES.length - 1]})`);
   }
   // Pixel mode (spec 026): kept when a boolean.
   let pixelMode: boolean | undefined;
@@ -254,6 +254,9 @@ function sanitizeLayerList(
       }
       if (clean.type === "dither") {
         for (const msg of parseDitherColors(typeof clean.colors === "string" ? clean.colors : "").problems) report(`dither ${msg}`);
+      }
+      if (clean.type === "halftone" && typeof clean.colors === "string" && clean.colors.trim() !== "") {
+        for (const msg of parseRoleList(clean.colors, HALFTONE_MAX_COLORS).problems) report(`halftone ${msg}`);
       }
       if (clean.type === "grid" || clean.type === "checker") {
         const pat = parsePattern(typeof clean.pattern === "string" ? clean.pattern : "", clean.type === "grid" && typeof clean.colors === "string" && clean.colors.trim() !== "");

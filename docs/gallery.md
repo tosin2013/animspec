@@ -7,7 +7,7 @@ same fixed seed while the signal sweeps quiet to loud and back. The
 [vocabulary page](/vocabulary) carries the full param tables: each card here
 is a picture and a name, the vocabulary is the reference.
 
-Vocabulary version 32 · 55 primitives ·
+Vocabulary version 33 · 57 primitives ·
 rendered with `npm run loops:generate`
 
 <div class="cards">
@@ -40,6 +40,14 @@ rendered with `npm run loops:generate`
     <figcaption>
       <h3>dither<span class="tier">contrib</span></h3>
       <p>an ordered (Bayer) dither gradient through up to six palette roles in a rectangular region — dithered skies, ground, props and UI bars for DOS/VGA-style scenes; exact colours, no blending</p>
+      <p class="meta">structure · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/loops/halftone.gif" alt="halftone: a print screen in a rectangular region (spec 033): Ben-Day dots (the flat comic and pop-art tint), graded halftone tone, offset colour screens at print angles with a seeded misregistration, or manga screentone dots and lines; the grid is fixed to the frame and never moves" loading="lazy">
+    <figcaption>
+      <h3>halftone<span class="tier">contrib</span></h3>
+      <p>a print screen in a rectangular region (spec 033): Ben-Day dots (the flat comic and pop-art tint), graded halftone tone, offset colour screens at print angles with a seeded misregistration, or manga screentone dots and lines; the grid is fixed to the frame and never moves</p>
       <p class="meta">structure · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
     </figcaption>
   </figure>
@@ -168,6 +176,14 @@ rendered with `npm run loops:generate`
     <figcaption>
       <h3>flash<span class="tier">core</span></h3>
       <p>a full-frame flash/invert on loud moments (beat)</p>
+      <p class="meta">motion · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/loops/burst.gif" alt="burst: a jagged comic starburst (spec 033) with fill and outline roles, an optional shockwave ring and speed lines: static behind lettering, pulsing with the level, or an impact shown while the onset is strong, with a rate-limited inversion" loading="lazy">
+    <figcaption>
+      <h3>burst<span class="tier">contrib</span></h3>
+      <p>a jagged comic starburst (spec 033) with fill and outline roles, an optional shockwave ring and speed lines: static behind lettering, pulsing with the level, or an impact shown while the onset is strong, with a rate-limited inversion</p>
       <p class="meta">motion · <a href="https://github.com/tosin2013/animspec/blob/main/src/primitives/registry.ts">source</a></p>
     </figcaption>
   </figure>

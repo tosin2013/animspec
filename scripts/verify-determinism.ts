@@ -22,7 +22,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import { drawSpec } from "../src/specInterpreter";
 import { validateAnimSpec } from "../src/specValidator";
 import type { SignalFrame } from "../src/types";
-import { PRIMITIVES, sanitizeLayer } from "../src/primitives/registry";
+import { PRIMITIVES, profilePalette, sanitizeLayer } from "../src/primitives/registry";
 import { stickFigureBones, stickPlace } from "../src/primitives/stickman";
 import { registerPlugin } from "../src/plugins";
 import { GOOD, THROWER } from "./fixtures/plugins/index";
@@ -1093,7 +1093,7 @@ const CROSS_TYPE_TOLERANCE = 8;
       return c.size === 4 && [...c].every((k) => DMG.has(k));
     }));
   }
-  check("a profile without creative mode renders exactly as no profile", ["gameboy-dmg", "genesis"].every((profile) => {
+  check("a profile without creative mode renders exactly as no profile", ["gameboy-dmg", "genesis", "pop"].every((profile) => {
     const { profile: _p, ...plain } = { ...gbScene("white"), profile };
     return hashOf(render({ ...plain, profile }, 160, 144, { creative: false })) === hashOf(render(plain, 160, 144, { creative: false }));
   }));
@@ -1308,6 +1308,153 @@ const CROSS_TYPE_TOLERANCE = 8;
   const inked = (d: Uint8ClampedArray) => { let red = 0, white = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 60 && d[i + 1] < 40) red++; if (d[i + 1] > 60) white++; } return [red, white]; };
   check("emitter: colour accent is the accent, the default is fg", inked(px([{ ...em, colour: "accent" }]))[0] > 0 && inked(px([{ ...em, colour: "accent" }]))[1] === 0 && inked(px([em]))[1] > 0);
   check("emitter: source point spawns at x, y; x and y do nothing otherwise", (() => { const [x0, , x1] = boxOf(px([{ ...em, source: "point", x: 0.25, y: 0.3, gravity: 0 }])).split(",").map(Number); return x0 > 40 && x1 < 130 && hash(px([{ ...em, x: 0.1, y: 0.9 }])) === hash(px([em])); })());
+}
+
+// 16. Print art (spec 033): the pop profile, halftone screens and the burst.
+{
+  const z = Float64Array.from({ length: 64 }, () => 0.5);
+  type O = { amp?: number; beat?: number; t?: number; rf?: boolean; creative?: boolean; seed?: number };
+  const rend = (spec: any, W: number, H: number, o: O = {}): Uint8ClampedArray => {
+    const ctx = createCanvas(W, H).getContext("2d"), t = o.t ?? 1;
+    const frame: SignalFrame = { index: Math.round(t * 60), t, values: z, spectrum: z, amplitude: o.amp ?? 0.5, energy: 0.5, ...(o.beat !== undefined ? { beat: o.beat } : {}) };
+    drawSpec(ctx, { width: W, height: H }, frame, validateAnimSpec(spec).spec as any, { reducedFlicker: o.rf ?? true, creative: o.creative ?? true, seed: o.seed ?? 7 });
+    return ctx.getImageData(0, 0, W, H).data;
+  };
+  const hash = (d: Uint8ClampedArray) => crypto.createHash("sha256").update(d).digest("hex");
+  const colours = (d: Uint8ClampedArray) => { const s = new Set<string>(); for (let i = 0; i < d.length; i += 4) s.add(`${d[i]},${d[i + 1]},${d[i + 2]}`); return s; };
+  const luma = (d: Uint8ClampedArray, i: number) => (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+  type Rect = [number, number, number, number];
+  const meanLuma = (d: Uint8ClampedArray, W: number, [x0, y0, x1, y1]: Rect) => { let s = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) s += luma(d, (y * W + x) * 4); return s / ((x1 - x0) * (y1 - y0)); };
+  const changedFraction = (a: Uint8ClampedArray, b: Uint8ClampedArray, W: number, [x0, y0, x1, y1]: Rect) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * W + x) * 4; if (Math.abs(luma(a, i) - luma(b, i)) >= 0.1) n++; } return n / ((x1 - x0) * (y1 - y0)); };
+  const thirds = (W: number, H: number): Rect[] => [0, 1, 2].flatMap((r) => [0, 1, 2].map((c): Rect => [Math.floor((c * W) / 3), Math.floor((r * H) / 3), Math.floor(((c + 1) * W) / 3), Math.floor(((r + 1) * H) / 3)]));
+  const at = (d: Uint8ClampedArray, W: number, x: number, y: number) => [...d.subarray((y * W + x) * 4, (y * W + x) * 4 + 3)].join();
+  // Ink coverage of black ink on a white page, over a rectangle.
+  const coverage = (d: Uint8ClampedArray, W: number, r: Rect) => 1 - meanLuma(d, W, r);
+  // The strongest period (2..60 px) of a 1-D profile, by autocorrelation.
+  // (the shortest lag within 10% of the best, so multiples of the period don't win).
+  const period = (v: number[]) => { const m = v.reduce((a, b) => a + b, 0) / v.length; const cs: number[] = []; for (let lag = 2; lag <= 60; lag++) { let c = 0; for (let i = 0; i + lag < v.length; i++) c += (v[i] - m) * (v[i + lag] - m); cs.push(c / (v.length - lag)); } const top = Math.max(...cs); return cs.findIndex((c) => c >= 0.9 * top) + 2; };
+  const litBox = (d: Uint8ClampedArray, W: number) => { let x0 = W, x1 = -1; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) { const x = (i / 4) % W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); } return x1 - x0 + 1; };
+
+  // -- US1: the pop profile -------------------------------------------------
+  const POPC = new Set(["255,248,231", "17,17,17", "228,32,42", "31,95,209", "255,212,0", "0,160,224", "224,21,122"]);
+  const popScene = (background: string) => ({ background, profile: "pop", pixelMode: true, layers: [
+    { type: "checker", pattern: "b", size: 16 }, { type: "bars", heightFrac: 0.3 },
+    { type: "dither", colors: "yellow,red", y0: 0.7, y1: 0.85, matrix: "2", drive: "none" },
+    { type: "dither", colors: "cyan,magenta", y0: 0.85, matrix: "2", drive: "none" },
+  ] });
+  for (const background of ["white", "black"]) {
+    check(`pop (${background}): a solid scene is only paper, ink and the five pop colours`, [0.05, 0.5, 0.95].every((amp) => { const c = colours(rend(popScene(background), 160, 144, { amp })); return [...c].every((k) => POPC.has(k)) && ["255,212,0", "0,160,224", "224,21,122"].every((k) => c.has(k)); }));
+  }
+  const solid = (colors: string, extra: object = {}, background = "white") => at(rend({ background, profile: "pop", ...extra, layers: [{ type: "dither", colors, drive: "none" }] }, 32, 32), 32, 16, 16);
+  check("pop (white): bg paper, fg ink, accent red, fg2 blue", solid("bg") === "255,248,231" && solid("fg") === "17,17,17" && solid("accent") === "228,32,42" && solid("fg2") === "31,95,209");
+  check("pop (black): bg ink, fg paper; accent and named colours unchanged", solid("bg", {}, "black") === "17,17,17" && solid("fg", {}, "black") === "255,248,231" && solid("accent", {}, "black") === "228,32,42" && solid("yellow", {}, "black") === "255,212,0");
+  check("pop: yellow, red, blue, cyan and magenta are named roles", solid("yellow") === "255,212,0" && solid("red") === "228,32,42" && solid("blue") === "31,95,209" && solid("cyan") === "0,160,224" && solid("magenta") === "224,21,122");
+  check("pop: the spec's accent and roles win", solid("accent", { accent: "#ff0000" }) === "255,0,0" && solid("yellow", { roles: { yellow: "#00ff00" } }) === "0,255,0");
+  const tp = profilePalette("pop", "black", "white", true, undefined, {});
+  check("pop: a transparent background keeps black and white, and still sets the accent and roles", tp.bg === "black" && tp.fg === "white" && tp.accent === "#e4202a" && tp.roles?.yellow === "#ffd400");
+
+  // -- US2: halftone ----------------------------------------------------------
+  const W = 960, H = 540, page = (layer: object, background = "white") => ({ background, layers: [{ type: "halftone", drive: "none", ...layer }] });
+  const mono = (layer: object, o: O = {}, background = "white") => rend(page(layer, background), W, H, { creative: false, ...o });
+  const full: Rect = [0, 0, W, H];
+  const bd = mono({ mode: "benday", angle: 0, level: 0.35 });
+  const colProfile = (d: Uint8ClampedArray, y0: number, y1: number) => Array.from({ length: W }, (_, x) => { let s = 0; for (let y = y0; y < y1; y++) s += 1 - luma(d, (y * W + x) * 4); return s; });
+  const rowProfile = (d: Uint8ClampedArray, x0: number, x1: number) => Array.from({ length: H }, (_, y) => { let s = 0; for (let x = x0; x < x1; x++) s += 1 - luma(d, (y * W + x) * 4); return s; });
+  check("halftone benday: dot spacing within 1 px of cell", Math.abs(period(colProfile(bd, 0, H)) - 0.02 * H) <= 1 && Math.abs(period(rowProfile(bd, 0, W)) - 0.02 * H) <= 1);
+  check("halftone benday: coverage within 5% of level", Math.abs(coverage(bd, W, full) - 0.35) <= 0.05 * 0.35, coverage(bd, W, full).toFixed(4));
+  const bands = (d: Uint8ClampedArray, dir: string) => [0, 1, 2, 3, 4].map((k) => {
+    if (dir === "horizontal") return coverage(d, W, [Math.floor((k * W) / 5), 0, Math.floor(((k + 1) * W) / 5), H]);
+    if (dir === "vertical") return coverage(d, W, [0, Math.floor((k * H) / 5), W, Math.floor(((k + 1) * H) / 5)]);
+    // radial: square rings around the centre
+    let s = 0, n = 0; const cx = W / 2, cy = H / 2, half = Math.hypot(W, H) / 2;
+    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const r = Math.hypot(x - cx, y - cy) / half; if (Math.min(4, Math.floor(r * 5)) === k) { s += 1 - luma(d, (y * W + x) * 4); n++; } }
+    return s / n;
+  });
+  for (const dir of ["vertical", "horizontal", "radial"]) {
+    const b = bands(mono({ mode: "tone", direction: dir, level: 0.8 }), dir);
+    check(`halftone tone (${dir}): coverage rises from empty toward level`, b.every((v, i) => i === 0 || v > b[i - 1]) && b[0] < 0.15 && b[4] > 0.5, b.map((v) => v.toFixed(2)).join(" "));
+  }
+  check("halftone tone: direction none grades vertically", hash(mono({ mode: "tone" })) === hash(mono({ mode: "tone", direction: "vertical" })));
+  const off = (seed: number) => hash(mono({ mode: "offset", misregister: 0.4 }, { seed }));
+  check("halftone offset: the same seed gives the same screens, another seed shifts them", off(7) === off(7) && off(7) !== off(8));
+  {
+    const d = mono({ mode: "benday", x0: 0.25, y0: 0.25, x1: 0.75, y1: 0.75, level: 0.6 });
+    let outside = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const inside = x >= W * 0.25 && x < W * 0.75 && y >= H * 0.25 && y < H * 0.75; if (!inside && at(d, W, x, y) !== "255,255,255") outside++; }
+    check("halftone: nothing is drawn outside the region", outside === 0, `${outside} px`);
+  }
+  check("halftone: two abutting regions share one continuous grid", hash(rend({ background: "white", layers: [{ type: "halftone", drive: "none", x1: 0.5 }, { type: "halftone", drive: "none", x0: 0.5 }] }, W, H, { creative: false })) === hash(mono({})));
+  {
+    const fw = 1920, fh = 1080, bad: string[] = []; // the reference size (research R3: the bounds hold at the defaults)
+    for (const mode of ["benday", "tone", "offset", "screen-dots", "screen-lines"]) for (const direction of mode.startsWith("screen") ? ["none", "radial"] : ["none"]) {
+      const lo = rend({ background: "black", layers: [{ type: "halftone", mode, direction }] }, fw, fh, { amp: 0, creative: false });
+      const hi = rend({ background: "black", layers: [{ type: "halftone", mode, direction }] }, fw, fh, { amp: 1, creative: false });
+      if (lo.every((v, i) => v === hi[i])) bad.push(`${mode}/${direction}: no change`);
+      for (const r of thirds(fw, fh)) {
+        const dl = Math.abs(meanLuma(lo, fw, r) - meanLuma(hi, fw, r)), cf = changedFraction(lo, hi, fw, r);
+        if (dl >= 0.1 || cf >= 0.25) bad.push(`${mode}/${direction}: Δluma ${dl.toFixed(3)}, changed ${cf.toFixed(3)}`);
+      }
+    }
+    check("halftone: with drive level the signal breathes coverage within the flash bounds (every mode)", bad.length === 0, bad.join("; "));
+  }
+  check("halftone: drive none is the same at any level", hash(mono({ mode: "tone" }, { amp: 0 })) === hash(mono({ mode: "tone" }, { amp: 1 })));
+  {
+    const neutral = ["benday", "tone", "offset", "screen-dots", "screen-lines"].every((mode) => { const d = rend({ background: "black", accent: "#ff0000", layers: [{ type: "halftone", mode, colors: mode === "offset" ? "" : "yellow,cyan" }] }, 240, 135, { creative: false }); for (let i = 0; i < d.length; i += 4) if (d[i] !== d[i + 1] || d[i + 1] !== d[i + 2]) return false; return true; });
+    check("halftone: outside creative mode every mode reads in black and white", neutral);
+  }
+  {
+    const small = (cell: number) => rend(page({ cell, level: 0.5 }), 100, 60, { creative: false });
+    // (At 2 px the screen is close to an even grey, but it is inked, not blank.)
+    check("halftone: a cell under 2 px is clamped to 2 px", hash(small(0.004)) === hash(small(0.03)) && [...colours(small(0.004))].some((c) => c !== "255,255,255"));
+  }
+
+  // -- US3: burst ---------------------------------------------------------
+  const B = 320, burst = (layer: object, o: O = {}, extra: object = {}) => rend({ background: "black", accent: "#e4202a", ...extra, layers: [{ type: "burst", ...layer }] }, B, B, o);
+  {
+    const d = burst({ drive: "none", size: 0.8, outline: "none" }, { creative: false });
+    let runs = 0, prev = false; const r = 0.8 * 0.8 * (B / 2);
+    for (let k = 0; k <= 720; k++) { const a = (k / 720) * Math.PI * 2, x = Math.round(B / 2 + r * Math.cos(a)), y = Math.round(B / 2 + r * Math.sin(a)); const lit = d[(y * B + x) * 4] > 128; if (lit && !prev && k > 0) runs++; prev = lit; }
+    if (d[(Math.round(B / 2 - r) + 0) * 4] > 128) { /* the run straddling angle 0 is counted at its start */ }
+    check("burst: a static star has `spikes` points", runs === 16 || runs === 15, `${runs} runs`);
+    check("burst: its extent is within 15% of size", Math.abs(litBox(d, B) - 0.8 * B) <= 0.15 * 0.8 * B, `${litBox(d, B)} px`);
+    check("burst: the seeded outline is the same on every frame", hash(d) === hash(burst({ drive: "none", size: 0.8, outline: "none" }, { creative: false, t: 3, amp: 0.9 })));
+  }
+  const empty = hash(Uint8ClampedArray.from({ length: B * B * 4 }, (_, i) => (i % 4 === 3 ? 255 : 0)));
+  check("burst beat: nothing below threshold, drawn above it", hash(burst({ drive: "beat" }, { beat: 0.5 })) === empty && hash(burst({ drive: "beat" }, { beat: 0.9 })) !== empty);
+  check("burst beat: without beat, amplitude is the strength", hash(burst({ drive: "beat" }, { amp: 0.5 })) === empty && hash(burst({ drive: "beat" }, { amp: 0.9 })) !== empty);
+  check("burst beat: size follows strength and the ring expands as it falls",
+    litBox(burst({ drive: "beat", threshold: 0.3 }, { beat: 0.9 }), B) > litBox(burst({ drive: "beat", threshold: 0.3 }, { beat: 0.7 }), B)
+    && litBox(burst({ drive: "beat", threshold: 0.3, ring: true, fill: "none", outline: "none" }, { beat: 0.9 }), B) < litBox(burst({ drive: "beat", threshold: 0.3, ring: true, fill: "none", outline: "none" }, { beat: 0.7 }), B));
+  {
+    // Inversion: the centre turns to the foreground wash (green > 100) instead of the red fill.
+    const inverted = (rf: boolean) => Array.from({ length: 600 }, (_, i) => { const d = rend({ background: "black", accent: "#e4202a", layers: [{ type: "burst", drive: "beat", invert: true }] }, 64, 64, { beat: 1, t: i / 60, rf }); return d[(32 * 64 + 32) * 4 + 1] > 100; });
+    const inv = inverted(false), runsOf = (v: boolean[]) => { const out: number[] = []; let n = 0; for (const b of v) { if (b) n++; else if (n) { out.push(n); n = 0; } } if (n) out.push(n); return out; };
+    const r = runsOf(inv), slot = inv.every((b, i) => !b || (i / 60) * 2 - Math.floor((i / 60) * 2) < 0.04);
+    check("burst invert: only in the first 40 ms of each half second, at most 2 runs a second, none over 3 frames", r.length > 0 && r.length <= 20 && Math.max(...r) <= 3 && slot, `${r.length} runs, longest ${Math.max(0, ...r)}`);
+    const soft = Array.from({ length: 60 }, (_, i) => rend({ background: "black", accent: "#e4202a", layers: [{ type: "burst", drive: "beat", invert: true }] }, 64, 64, { beat: 1, t: i / 60, rf: true }));
+    check("burst reduced flicker: never inverts, and peaks at 60% alpha", soft.every((d) => d[(32 * 64 + 32) * 4 + 1] < 20 && d[(32 * 64 + 32) * 4] <= Math.round(0.6 * 228) + 2));
+  }
+  check("burst level: drawn when silent and when loud, larger when loud", hash(burst({}, { amp: 0 })) !== empty && litBox(burst({ outline: "none" }, { amp: 1 }), B) > litBox(burst({ outline: "none" }, { amp: 0 }), B));
+  {
+    const noFill = burst({ drive: "none", fill: "none" }), noLine = burst({ drive: "none", outline: "none" });
+    let white = 0; for (let i = 0; i < noLine.length; i += 4) if (noLine[i + 1] > 60) white++;
+    check("burst: fill none draws an outline only, outline none a fill only", at(noFill, B, B / 2, B / 2) === "0,0,0" && colours(noFill).size > 1 && white === 0 && at(noLine, B, B / 2, B / 2) === "228,32,42");
+  }
+
+  // -- US4: manga screentone ------------------------------------------------
+  for (const mode of ["screen-dots", "screen-lines"]) {
+    const res = [0.2, 0.4, 0.6].map((level) => coverage(mono({ mode, cell: 0.012, angle: 0, level }), W, full));
+    check(`halftone ${mode}: coverage within 5% of level at 0.2, 0.4 and 0.6`, res.every((c, i) => Math.abs(c - [0.2, 0.4, 0.6][i]) <= 0.05 * [0.2, 0.4, 0.6][i]), res.map((v) => v.toFixed(4)).join(" "));
+  }
+  check("halftone screen-lines: line spacing within 1 px of cell", Math.abs(period(rowProfile(mono({ mode: "screen-lines", cell: 0.012, angle: 0, level: 0.4 }), 0, W)) - 0.012 * H) <= 1);
+  {
+    const d = rend({ background: "black", accent: "#ff0000", layers: [{ type: "halftone", mode: "screen-dots", colors: "accent,fg2", drive: "none" }] }, 240, 135);
+    let other = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 2 || d[i + 2] > 2) other++;
+    check("halftone screentone: only the first colour is used", other === 0 && colours(d).size > 1);
+  }
+  for (const mode of ["screen-dots", "screen-lines"]) {
+    const b = bands(mono({ mode, cell: 0.012, direction: "vertical", level: 0.6 }), "vertical");
+    check(`halftone ${mode}: with direction, the tone grades from empty toward level`, b[0] < 0.12 && b[4] > 0.4 && b.every((v, i) => i === 0 || v > b[i - 1]), b.map((v) => v.toFixed(2)).join(" "));
+  }
 }
 
 if (failures > 0) {

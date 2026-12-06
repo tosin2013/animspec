@@ -334,8 +334,9 @@ check("the schema lists pixelMode", (ANIMSPEC_JSON_SCHEMA as any).properties.pix
 // 18. Palette profiles (spec 028): a known name is kept, anything else dropped and reported.
 const prOf = (v: unknown) => validateAnimSpec({ profile: v, layers: [{ type: "grid" }] });
 for (const name of ["gameboy-dmg", "genesis"]) check(`profile ${name} is kept`, (prOf(name).spec as any).profile === name && prOf(name).errors.length === 0);
-for (const bad of ["gameboy", 1, null]) check(`profile ${JSON.stringify(bad)} is dropped and reported`, !("profile" in (prOf(bad).spec as any)) && prOf(bad).errors.includes("profile dropped (must be gameboy-dmg or genesis)"));
-check("the schema lists the profiles", JSON.stringify((ANIMSPEC_JSON_SCHEMA as any).properties.profile?.enum) === JSON.stringify(["gameboy-dmg", "genesis"]));
+for (const bad of ["gameboy", 1, null]) check(`profile ${JSON.stringify(bad)} is dropped and reported`, !("profile" in (prOf(bad).spec as any)) && prOf(bad).errors.includes("profile dropped (must be gameboy-dmg, genesis or pop)"));
+check('profile "pop" is kept (spec 033)', (prOf("pop").spec as any).profile === "pop" && prOf("pop").errors.length === 0);
+check("the schema lists the profiles", JSON.stringify((ANIMSPEC_JSON_SCHEMA as any).properties.profile?.enum) === JSON.stringify(["gameboy-dmg", "genesis", "pop"]));
 check("dither matrix 2 is kept", (validateAnimSpec({ layers: [{ type: "dither", matrix: "2" }] }).spec as any).layers[0].matrix === "2");
 
 if (failures > 0) {
