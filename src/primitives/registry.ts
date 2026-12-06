@@ -555,6 +555,66 @@ export function dotRadius(c: number, s: number): number {
 interface Screen { deg: number; dx: number; dy: number; rgb: [number, number, number]; coverage: number }
 
 /**
+ * A single screen over the whole buffer (spec 033), for drawScreens: the common case, in its own
+ * function with both loops so V8 optimises it within the first frame. Each row's lattice
+ * coordinates start exactly as drawScreens computes them. Most dot pixels are settled by
+ * squared-distance bounds a relative 1e-9 inside the exact thresholds; the pixels between take
+ * the exact root, so every pixel matches computing the root for all of them. `cellR` gives a
+ * graded screen's size for a cell (null: uniform, `r0`).
+ */
+function screenFrame(
+  words: Uint32Array, rw: number, rh: number, rx0: number, ry0: number, dx: number, dy: number, cos: number, sin: number,
+  cellPx: number, r0: number, lines: boolean, hard: boolean, L: Uint32Array, tintWord: number,
+  cellR: ((iu: number, iv: number) => number) | null,
+): void {
+  const half = cellPx / 2, full = L[255], su = cos / cellPx, sv = -sin / cellPx, qx = rx0 + 0.5 - dx;
+  const lo = hard ? 0 : -0.5, hi = hard ? 0 : 0.5;
+  let r = r0, inQ = -1, outQ = -1, cu0 = NaN, cv0 = NaN;
+  if (!lines) { inQ = r + lo > 0 ? (r + lo) * (r + lo) * (1 - 1e-9) : -1; outQ = r + hi > 0 ? (r + hi) * (r + hi) * (1 + 1e-9) : -1; }
+  if (cellR === null && !lines && !hard) {
+    // The default: uniform round dots with smooth edges. A tight loop with a root per pixel:
+    // branch-free selects beat skipping the root, as the in/out pattern is irregular.
+    for (let y = 0; y < rh; y++) {
+      const qy = ry0 + y + 0.5 - dy, row = y * rw;
+      let u = (qx * cos + qy * sin) / cellPx, v = (-qx * sin + qy * cos) / cellPx;
+      for (let x = 0; x < rw; x++, u += su, v += sv) {
+        const iu = Math.floor(u), iv = Math.floor(v), du = (u - iu) * cellPx - half, dv = (v - iv) * cellPx - half;
+        const edge = r - Math.sqrt(du * du + dv * dv);
+        words[row + x] = r <= 0 ? tintWord : edge >= 0.5 ? full : edge <= -0.5 ? tintWord : L[((edge + 0.5) * 255 + 0.5) | 0];
+      }
+    }
+    return;
+  }
+  for (let y = 0; y < rh; y++) {
+    const qy = ry0 + y + 0.5 - dy, row = y * rw;
+    let u = (qx * cos + qy * sin) / cellPx, v = (-qx * sin + qy * cos) / cellPx;
+    for (let x = 0; x < rw; x++, u += su, v += sv) {
+      const iu = Math.floor(u), iv = Math.floor(v);
+      if (cellR !== null && (iu !== cu0 || iv !== cv0)) {
+        r = cellR(iu, iv); cu0 = iu; cv0 = iv;
+        if (!lines) { inQ = r + lo > 0 ? (r + lo) * (r + lo) * (1 - 1e-9) : -1; outQ = r + hi > 0 ? (r + hi) * (r + hi) * (1 + 1e-9) : -1; }
+      }
+      const dv = (v - iv) * cellPx - half;
+      let word = tintWord;
+      if (r > 0) {
+        if (lines) {
+          const edge = r / 2 - (dv < 0 ? -dv : dv);
+          word = hard ? (edge >= 0 ? full : tintWord) : edge >= 0.5 ? full : edge <= -0.5 ? tintWord : L[((edge + 0.5) * 255 + 0.5) | 0];
+        } else {
+          const du = (u - iu) * cellPx - half, q = du * du + dv * dv;
+          if (q < inQ) word = full;
+          else if (q <= outQ) {
+            const edge = r - Math.sqrt(q);
+            word = hard ? (edge >= 0 ? full : tintWord) : edge >= 0.5 ? full : edge <= -0.5 ? tintWord : L[((edge + 0.5) * 255 + 0.5) | 0];
+          }
+        }
+      }
+      words[row + x] = word;
+    }
+  }
+}
+
+/**
  * Draw halftone screens into a region in one pass (spec 033, research R1–R2).
  * Each pixel finds its cell on each screen's lattice (anchored at the frame
  * origin, shifted by the screen's seeded offset, rotated by its angle) and its
@@ -590,34 +650,20 @@ function drawScreens(
   const n = screens.length, U = new Float64Array(n), V = new Float64Array(n);
   const stepU = geo.map((g) => g.cos / cellPx), stepV = geo.map((g) => -g.sin / cellPx);
   const half = cellPx / 2;
-  for (let y = 0; y < rh; y++) {
+  if (n === 1) {
+    const g = geo[0], sc = screens[0];
+    const cellR = grade ? (iu: number, iv: number) => {
+      const cu = (iu + 0.5) * cellPx, cv = (iv + 0.5) * cellPx;
+      return sizeOf(sc.coverage * Math.max(0, Math.min(1, grade(sc.dx + cu * g.cos - cv * g.sin, sc.dy + cu * g.sin + cv * g.cos))));
+    } : null;
+    screenFrame(words, rw, rh, rx0, ry0, sc.dx, sc.dy, g.cos, g.sin, cellPx, g.r0, lines, hard, lut[0], tintWord, cellR);
+  } else for (let y = 0; y < rh; y++) {
     const py = ry0 + y + 0.5;
     for (let k = 0; k < n; k++) {
       const qx = rx0 + 0.5 - screens[k].dx, qy = py - screens[k].dy, g = geo[k];
       U[k] = (qx * g.cos + qy * g.sin) / cellPx; V[k] = (-qx * g.sin + qy * g.cos) / cellPx;
     }
     const row = y * rw;
-    if (n === 1) {
-      // The common case: one screen (graded: the size is looked up when the cell changes).
-      let u = U[0], v = V[0], r = geo[0].r0, cu0 = NaN, cv0 = NaN;
-      const su = stepU[0], sv = stepV[0], L = lut[0], g = geo[0], sc = screens[0];
-      for (let x = 0; x < rw; x++, u += su, v += sv) {
-        const iu = Math.floor(u), iv = Math.floor(v);
-        if (grade && (iu !== cu0 || iv !== cv0)) {
-          const cu = (iu + 0.5) * cellPx, cv = (iv + 0.5) * cellPx;
-          r = sizeOf(sc.coverage * Math.max(0, Math.min(1, grade(sc.dx + cu * g.cos - cv * g.sin, sc.dy + cu * g.sin + cv * g.cos))));
-          cu0 = iu; cv0 = iv;
-        }
-        if (r <= 0) { words[row + x] = tintWord; continue; }
-        const dv = (v - iv) * cellPx - half;
-        let edge: number;
-        if (lines) edge = r / 2 - (dv < 0 ? -dv : dv);
-        else { const du = (u - iu) * cellPx - half; edge = r - Math.sqrt(du * du + dv * dv); }
-        if (hard) words[row + x] = edge >= 0 ? L[255] : tintWord;
-        else words[row + x] = edge >= 0.5 ? L[255] : edge <= -0.5 ? tintWord : L[((edge + 0.5) * 255 + 0.5) | 0];
-      }
-      continue;
-    }
     for (let x = 0; x < rw; x++) {
       let word = tintWord;
       for (let k = n - 1; k >= 0; k--) {

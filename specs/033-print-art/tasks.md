@@ -283,7 +283,7 @@ This phase depends on US2 (T013 and T014).
 - [X] T034 Run the SC-005 comic comparison, as in quickstart §5: rebuild the comic kit's example page as animspec
   specs with `profile: "pop"`, in a scratch directory and not committed. Show it to the maintainer beside the kit's
   page for the side-by-side judgement.
-- [ ] T035 Open the PR from `feature/033-print-art` into `main`. The PR text must:
+- [X] T035 Open the PR from `feature/033-print-art` into `main`. The PR text must:
   - say "Closes #143" (with the note that `burst` with `drive: "beat"` covers it, FR-014);
   - include the flash-screen output;
   - report the Doomer review status.
