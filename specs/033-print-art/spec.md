@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-06
 
-**Status**: Implemented, not yet released (amended at planning: region params, stateless burst timing, opaque offset screens; see research.md R4–R6)
+**Status**: Released in 0.18.0 (amended at planning: region params, stateless burst timing, opaque offset screens; see research.md R4–R6)
 
 **Input**: The maintainer's request (2026-12-06): "pop art in the comics … animspec could support this natively, and we may look at similar art in this field." It is motivated by animspec-comic (animspec-skills #69), whose page art draws its own dots, bursts and colours in the kit. It absorbs issue #143 (`impact-frame`). Maintainer decisions (2026-12-06):
 

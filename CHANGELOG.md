@@ -6,6 +6,27 @@ package version ships is listed because a render manifest that records the packa
 also pins the vocabulary it was drawn with. Intended changes to the reference frames are
 logged separately in [golden/CHANGES.md](golden/CHANGES.md).
 
+## 0.18.0 — 2026-12-06 (vocabulary 33)
+
+Print-art styles (spec 033, #143): pop-art and comic print looks, native. Every addition is a new primitive or the new
+`pop` profile, so no reference frame moved and every existing spec renders as it did in 0.17.0. 57 primitives: 25
+core, 5 extended, 27 contrib. Constitution 6.4.0.
+
+- **`profile: "pop"`**: flat process inks (yellow, red, blue, cyan, magenta) and black on off-white paper, with those
+  inks as named roles. Creative mode only, like `gameboy-dmg` and `genesis`; a spec's own roles win.
+- **`halftone`**: dot and line screens. `benday` (uniform dots, with an optional tint behind), `tone` (dot size
+  graded vertically, horizontally or radially), `offset` (up to four overlapping screens at print angles with a
+  seeded misregistration), and the manga screentones `screen-dots` and `screen-lines`. The grid is anchored to the
+  frame, so abutting regions join seamlessly; with `drive: "level"` coverage breathes within flash-safe bounds and the
+  grid never moves. Each screen's spacing and angle snap to the nearest whole-pixel lattice (within a
+  pixel, never under 2 px), so uniform screens draw from one repeating tile (#236).
+- **`burst`**: a jagged starburst with a fill, outline, optional shockwave ring and speed lines. Static, pulsing with
+  the level, or popping on the beat with an optional inversion limited to once per half second; it honours
+  `reducedFlicker`. It covers the impact-frame request (#143).
+- **Showcase**: `pop-print`, a pop-art page with halftones, an offset screen, a burst and a stickman.
+- **Verification**: the gate run now frees canvas memory between primitives (it grew to most of a 16 GB CI runner
+  and slowed the budget timings); no gate or threshold changed (#236).
+
 ## 0.17.0 — 2026-12-03 (vocabulary 32)
 
 Tables that sit where you put them, captions and lines that fit, and one-shot sprite sheets. Every change is a new
