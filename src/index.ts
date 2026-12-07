@@ -17,6 +17,9 @@ export {
   externalPrimitives,
 } from "./primitives/registry.js";
 export { declaredRoles } from "./primitives/sprites.js";
+// Spec 034: the stickman's motion, so callers' own figures move as it does.
+export { STICK_ACTIONS, STICK_TARGET_ACTIONS, STICK_CYCLES, stickPose, stickBones } from "./primitives/stickman.js";
+export type { StickAction, StickPose, Bones as StickBones } from "./primitives/stickman.js";
 export type { PrimitiveDef, ParamSpec, Category, Palette, DrawContext, Tier } from "./primitives/registry.js";
 export { select, selectDetailed, KIT_NAMES } from "./primitives/selector.js";
 export type { KitName } from "./primitives/selector.js";

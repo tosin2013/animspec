@@ -194,7 +194,9 @@ The project is responsible for these, and for nothing that is not listed:
 - **The reference interpreter:** drawing a single frame of a spec onto a 2D canvas context
   the caller provides.
 - **The vocabulary:** the primitive registry, each primitive's params and `draw` function,
-  and the vocabulary prompt and schema generated from it.
+  and the vocabulary prompt and schema generated from it — and the `stickman` primitive's pose
+  helpers (its action list, aimed actions, cycle lengths, `stickPose` and `stickBones`), exported
+  so callers' own figures move as it does.
 - **Validation:** `validateAnimSpec` and `sanitizeLayer`.
 - **Selection:** the deterministic subset and kit selection shown to a model.
 - **Seeded randomness and hashing:** `mulberry32`, `mixSeed`, `hashBytes`.
@@ -410,7 +412,7 @@ README or a plan, the constitution wins until it is amended.
   primitive is no.
 - **Runtime guidance** for day-to-day development is `README.md`.
 
-**Version**: 6.4.0 | **Ratified**: 2026-09-30 | **Last Amended**: 2026-12-06
+**Version**: 6.5.0 | **Ratified**: 2026-09-30 | **Last Amended**: 2026-12-06
 
 Amended in spec 006 (community pages site): the community site joined the in-scope baseline,
 and GitHub Pages plus the VitePress devDependencies joined the external dependencies. The
@@ -633,3 +635,9 @@ no blend leaves the palette (Principle III); both primitives are stateless (Prin
 Specs without the new types or `profile: "pop"` take the same path as before, so no golden
 render hash moves (48 reference cases are added per set). Version MINOR: the format entry
 expands.
+
+Amended 2026-12-06 (spec 034 pose export): "The vocabulary" entry in Scope and Boundaries names the
+`stickman` primitive's pose helpers as public surface. They are re-exported, unchanged, so callers'
+own figures (first, the animspec-skills body builder) move exactly as the stick figure does, with no
+copy of the motion. No frame changes; the verify command checks that the exports are the primitive's
+own and agree with it. Version MINOR: the Scope and Boundaries section materially expands.
