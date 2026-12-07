@@ -1,7 +1,7 @@
 # animspec User Guide
 
-**Version:** 0.18.0
-**Last Updated:** 2026-12-03
+**Version:** 1.0.0
+**Last Updated:** 2026-12-07
 **Audience:** developers who render deterministic animation from Node.js
 
 ---
@@ -851,7 +851,7 @@ The determinism promise is per processor type: byte-identical frames on the same
 The command-line renderer writes this manifest for you, as the last JSON line on stderr:
 
 ```json
-{"manifest":{"version":"0.18.0","vocabulary":33,"canvas":"1.0.11","arch":"arm64","width":1280,"height":720,
+{"manifest":{"version":"1.0.0","vocabulary":33,"canvas":"1.0.11","arch":"arm64","width":1280,"height":720,
   "start":0,"end":300,"seed":42,"frames":300,"fps":30,
   "specSha256":"…","signalSha256":"…","creative":false}}
 ```
@@ -866,7 +866,7 @@ render's handoff record.
 
 ### Pose your own figures
 
-From 0.19.0 the `stickman` primitive's motion is exported, so a figure you draw yourself (a clothed
+From 1.0.0 the `stickman` primitive's motion is exported, so a figure you draw yourself (a clothed
 character, a mascot, a silhouette) can walk, wave, point or bow exactly as the stick figure does, frame
 for frame. These are the primitive's own functions, not copies (spec 034):
 
@@ -1121,7 +1121,7 @@ The full list of changes in each release is in [CHANGELOG.md](https://github.com
 | 0.8.2 | 2026-10-28 | Reporting fixes: layers past 12 are reported (#155); the CLI prints the validator's errors and gains `--strict` (#154); the asset-id rule is stated; `type-reveal`'s wrap box is documented and reported off-frame (#156); `decodeSignalTrack` accepts raw file bytes (#157) |
 | 0.9.0 | 2026-10-28 | Vocabulary 19: `pixelMode` (whole-pixel, palette-exact `bars`, `hbars`, `rings`, `emitter`, `particles` and `image`, and rounded camera offsets; #111, #159) `tone2` on `bars` and `rings` (#158); the `versus-bars` and `hud-score` arcade HUD and the CPS II and tate style profiles (#105, #106); the `ticker` primitive (#139) |
 | 0.10.0 | 2026-10-28 | Vocabulary 22: palette profiles `gameboy-dmg` and `genesis` (#102, #104), `dither` `matrix: "2"`, `tetris` in pixel mode; the `fighter` character with `sprite` `pose` and `variant`; the `line-chart` primitive (#133); Game Boy, Genesis and horizontal arcade style profiles |
-| 0.19.0 | 2026-12-06 | The stickman's motion exported (spec 034): `STICK_ACTIONS`, `STICK_TARGET_ACTIONS`, `STICK_CYCLES`, `stickPose`, `stickBones` and their types; no frame changes |
+| 1.0.0 | 2026-12-07 | The stickman's motion exported (spec 034): `STICK_ACTIONS`, `STICK_TARGET_ACTIONS`, `STICK_CYCLES`, `stickPose`, `stickBones` and their types; no frame changes. v1.0 is characters that move and talk on a stable public surface and spec format; from here a breaking change is a major version |
 | 0.18.0 | 2026-12-06 | Vocabulary 33: print-art styles (spec 033, #143): the `pop` profile, `halftone` and `burst` |
 | 0.17.0 | 2026-12-03 | Vocabulary 32: `table-reveal` layout and `stat-callout` caption wrap (#222), `type-reveal` `fit` (#202), `image` `loop` once/pingpong (#173) |
 | 0.16.0 | 2026-12-03 | Vocabulary 30: `code-block`, `pie`, and `caption` `labelIndex` (#218, #219, #217); composition budgets timed first (#224) |

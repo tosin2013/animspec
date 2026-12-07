@@ -6,6 +6,23 @@ package version ships is listed because a render manifest that records the packa
 also pins the vocabulary it was drawn with. Intended changes to the reference frames are
 logged separately in [golden/CHANGES.md](golden/CHANGES.md).
 
+## 1.0.0 — 2026-12-07 (vocabulary 33)
+
+Characters that move and talk: the `stickman` primitive's motion is exported, so a figure you draw yourself moves
+exactly as the stick figure does. No frame changes and no vocabulary bump; every spec renders as it did in 0.18.0.
+Constitution 6.6.0.
+
+- **Pose export (spec 034)**: `STICK_ACTIONS` (the 17 actions), `STICK_TARGET_ACTIONS`, `STICK_CYCLES`,
+  `stickPose(action, t, aim)` (the joint angles at a time, closed form) and `stickBones(pose, x, ground, size, face,
+  headScale)` (the joint positions), with the `StickPose` and `Bones` types. They are the primitive's own functions,
+  not copies; `npm run verify` checks that they agree with what `stickman` draws. See the user guide, "Pose your own
+  figures". First user: the animspec-skills body builder, which dresses this skeleton as clothed characters with
+  talking faces.
+- **What 1.0 means**: v1.0 is redefined (roadmap M3, constitution 6.6.0) as characters that move and talk on a stable
+  public surface and spec format, not as a primitive count; 100 primitives moves to a later milestone. From 1.0.0 a
+  breaking change to the exports or the spec format is a major version, and new primitives and vocabulary bumps are
+  minor.
+
 ## 0.18.0 — 2026-12-06 (vocabulary 33)
 
 Print-art styles (spec 033, #143): pop-art and comic print looks, native. Every addition is a new primitive or the new

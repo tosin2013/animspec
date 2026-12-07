@@ -55,7 +55,7 @@ schema, the validator, and interpreter dispatch MUST all be generated from it.
   list outside the registry. That list MUST be the single source for the schema and validator
   entries generated from it, and MUST NOT be hand-synchronised with another.
 
-Rationale: the registry has no size cap (100 primitives at v1.0, open-ended after). It stays
+Rationale: the registry has no size cap (100 primitives is a horizon, not a condition of any release). It stays
 governable only if there is one place to look and near-duplicates are refused.
 
 ### III. Pure, Palette-Only, CPU-Only Primitives
@@ -404,6 +404,11 @@ README or a plan, the constitution wins until it is amended.
   and why, and that updates the version line below.
 - **Versioning** follows semantic versioning: MAJOR for removing or redefining a principle,
   MINOR for adding a principle or section or materially expanding one, PATCH for wording.
+- **The package from 1.0.0** follows semantic versioning on its public surface (the exports
+  named in Scope and Boundaries) and on the spec format: removing or changing the meaning of
+  either is a MAJOR release; adding to either, including a new primitive or a vocabulary bump,
+  is MINOR; a fix that moves no golden frame is PATCH. v1.0 marks characters that move and talk
+  on that stable surface, not a primitive count.
 - **Compliance** is checked at planning time (the Constitution Check in each plan) and again
   at analysis. A plan that violates a principle MUST record the violation and its
   justification, or be changed. Analysis MUST also confirm that the plan and tasks stay
@@ -412,7 +417,7 @@ README or a plan, the constitution wins until it is amended.
   primitive is no.
 - **Runtime guidance** for day-to-day development is `README.md`.
 
-**Version**: 6.5.0 | **Ratified**: 2026-09-30 | **Last Amended**: 2026-12-06
+**Version**: 6.6.0 | **Ratified**: 2026-09-30 | **Last Amended**: 2026-12-07
 
 Amended in spec 006 (community pages site): the community site joined the in-scope baseline,
 and GitHub Pages plus the VitePress devDependencies joined the external dependencies. The
@@ -641,3 +646,10 @@ Amended 2026-12-06 (spec 034 pose export): "The vocabulary" entry in Scope and B
 own figures (first, the animspec-skills body builder) move exactly as the stick figure does, with no
 copy of the motion. No frame changes; the verify command checks that the exports are the primitive's
 own and agree with it. Version MINOR: the Scope and Boundaries section materially expands.
+
+Amended 2026-12-07 (the 1.0.0 release): v1.0 is redefined. It no longer waits for 100 primitives;
+it marks characters that move and talk (the exported stickman motion, spec 034, which the
+animspec-skills face and body builders draw on) on a stable public surface and spec format.
+Principle II's rationale drops "100 primitives at v1.0"; Governance gains the package's
+versioning rule from 1.0.0. No principle changes meaning and no frame moves. Version MINOR: the
+Governance section materially expands.

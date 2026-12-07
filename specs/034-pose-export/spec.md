@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-06
 
-**Status**: Implemented (release 0.19.0 pending). Amended in implementation: `wave` is a third action that does not repeat on its listed cycle (its body bob runs at 0.6 Hz; the whole pose repeats every 5 s).
+**Status**: Released in 1.0.0. Amended in implementation: `wave` is a third action that does not repeat on its listed cycle (its body bob runs at 0.6 Hz; the whole pose repeats every 5 s).
 
 **Input**: The maintainer's request (2026-12-06): a body builder in animspec-skills (issue #75) should dress the same
 skeleton the `stickman` primitive moves, so clothed cartoon bodies and stick figures share one motion system instead of
@@ -12,7 +12,7 @@ a copy. Maintainer decisions (2026-12-06):
 
 - **Reuse, don't copy**: the poses come from animspec, not from a second implementation in the kit.
 - **Do it properly**: this is a new kind of export, so it goes through a spec, a constitution amendment in the same
-  change, and a minor release (0.19.0).
+  change, and a minor release (0.19.0 as planned; released as 1.0.0, see Release below).
 - The body builder itself (proportions standard and chibi, clothes, front-facing faces) stays in animspec-skills.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -139,7 +139,7 @@ primitive's target actions.
   digit on the processor type where the check runs.
 - **SC-003**: 100% of existing reference frames are unchanged on both processor types.
 - **SC-004**: The animspec-skills body builder (#75) can drop its need for any copied pose maths: it imports the poses
-  from animspec 0.19.0.
+  from animspec 1.0.0.
 - **SC-005**: The user guide's example runs as written and draws a posed figure.
 
 ## Boundaries *(mandatory, constitution Principle VII)*
@@ -155,7 +155,7 @@ primitive's target actions.
 - Exporting the existing action list, target-action set, cycle lengths, pose function, positions function and their
   two types from the public surface.
 - Documentation of units and conventions, a user-guide section with an example, and a verify check.
-- The constitution amendment and the 0.19.0 release notes.
+- The constitution amendment and the 1.0.0 release notes.
 
 **Boundary change**: a new kind of export (a primitive's pose helpers) on the public surface. It is named here as a
 boundary change; the constitution's Scope and Boundaries ("The vocabulary" entry, which lists what of a primitive is
@@ -192,6 +192,6 @@ dependency, external service, platform, primitive, param or spec field.
   confirmed at planning.
 - **Stability promise**: pose values are as stable as the stickman's reference frames, because they are what those
   frames are drawn from. No separate versioning.
-- **Release**: 0.19.0 (a new export is a minor version under semantic versioning); no vocabulary bump.
+- **Release**: planned as 0.19.0 (a new export is a minor version under semantic versioning); shipped as 1.0.0, because v1.0 was redefined to mean characters that move and talk on a stable public surface (constitution 6.6.0, roadmap M3). No vocabulary bump.
 - **Scope source**: the maintainer's request and decisions of 2026-12-06, animspec-skills issues #75 and #76, and
   spec 030 (the stickman's skeleton and poses).
