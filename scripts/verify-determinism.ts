@@ -23,7 +23,8 @@ import { drawSpec } from "../src/specInterpreter";
 import { validateAnimSpec } from "../src/specValidator";
 import type { SignalFrame } from "../src/types";
 import { PRIMITIVES, profilePalette, sanitizeLayer } from "../src/primitives/registry";
-import { stickFigureBones, stickPlace } from "../src/primitives/stickman";
+import { stickFigureBones, stickPlace, stickPose as innerPose, stickBones as innerBones, type StickPose, type StickFigure, type StickParams } from "../src/primitives/stickman";
+import * as publicApi from "../src/index";
 import { registerPlugin } from "../src/plugins";
 import { GOOD, THROWER } from "./fixtures/plugins/index";
 import { computeHashes, renderCases, orderIndependenceMismatches, HERO_ROLES, goldenAssets, type GoldenApi } from "./lib/goldenHashes";
@@ -1465,6 +1466,66 @@ const CROSS_TYPE_TOLERANCE = 8;
     const b = bands(mono({ mode, cell: 0.012, direction: "vertical", level: 0.6 }), "vertical");
     check(`halftone ${mode}: with direction, the tone grades from empty toward level`, b[0] < 0.12 && b[4] > 0.4 && b.every((v, i) => i === 0 || v > b[i - 1]), b.map((v) => v.toFixed(2)).join(" "));
   }
+}
+
+// Spec 034: the pose helpers on the public surface are the primitive's own, and agree with what it draws.
+{
+  console.log("\npose export (spec 034)");
+  const { STICK_ACTIONS, STICK_TARGET_ACTIONS, STICK_CYCLES, stickPose, stickBones } = publicApi;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const nums = (p: StickPose) => [p.dx, p.dy, p.lean, p.tilt, p.rot, ...p.A, ...p.E, ...p.T, ...p.K, p.scaleX ?? 1];
+  const near = (a: number[], b: number[], tol: number) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= tol);
+  const times = Array.from({ length: 24 }, (_, k) => -1 + k / 6);
+
+  // US1: pose from an action.
+  check("pose: stickPose is the primitive's own function", stickPose === innerPose);
+  const unstable = STICK_ACTIONS.filter((a) => times.some((t) => !same(stickPose(a, t, 90), stickPose(a, t, 90))));
+  check("pose: every action gives the same pose twice", unstable.length === 0, unstable.join(", "));
+  check("pose: the pointing arm follows the aim", [0, 45, 90, 150, 200].every((a) => stickPose("point", 1, a).A[1] === a));
+  check("pose: the aim is clamped to 0–200", stickPose("point", 1, 250).A[1] === 200 && stickPose("point", 1, -30).A[1] === 0);
+  check("pose: an unknown action gives idle", times.every((t) => same(stickPose("nope", t, 90), stickPose("idle", t, 90))));
+  { const p = stickPose("walk", 0.3, 90), keep = p.A[0]; p.A[0] = 999; check("pose: changing a returned pose changes no later call", stickPose("walk", 0.3, 90).A[0] === keep); }
+
+  // US2: positions agree with the primitive's own.
+  check("pose: stickBones is the primitive's own function", stickBones === innerBones);
+  const W2 = 960, H2 = 540, tx = 0.9, ty = 0.25;
+  const q = (action: string): StickParams => ({ action, style: "classic", x: 0.5, y: 0.92, scale: 0.55, facing: "right", speed: 1, travel: 0, thickness: 3, headScale: 1, targetX: tx, targetY: ty, speech: false, from: "params", index: 0, drive: "none", count: 1, arrangement: "row", highlight: 0, colour: "fg" });
+  const fig: StickFigure = { x: 480, ground: 500, size: 300, face: 1, phase: 0, colour: "white", speaker: false };
+  const aimFor = (action: string, t: number) => {
+    if (!STICK_TARGET_ACTIONS.includes(action as never)) return 90;
+    const neck = stickBones(stickPose("idle", t, 90), fig.x, fig.ground, fig.size, fig.face, 1).neck;
+    return (Math.atan2((tx * W2 - neck[0]) * fig.face, ty * H2 - neck[1]) * 180) / Math.PI;
+  };
+  const differ: string[] = [];
+  for (const a of STICK_ACTIONS) for (let k = 0; k < 24; k++) {
+    const t = k / 12;
+    const inner = stickFigureBones(q(a), { t, amplitude: 0 }, fig, 1, W2, H2);
+    const outer = stickBones(stickPose(a, t, aimFor(a, t)), fig.x, fig.ground, fig.size, fig.face, 1);
+    if (!same(inner, outer)) { differ.push(`${a}@${t.toFixed(3)}`); break; }
+  }
+  check("pose: positions equal the primitive's for 17 actions x 24 times", differ.length === 0, differ.join(", "));
+  {
+    const r = stickBones(stickPose("walk", 0.3, 90), 480, 500, 300, 1, 1), l = stickBones(stickPose("walk", 0.3, 90), 480, 500, 300, -1, 1);
+    const flat = (b: typeof r) => [b.head, b.neck, ...b.hands, ...b.feet, ...b.joints];
+    check("pose: facing left mirrors the figure about its x", flat(r).every((pt, i) => Math.abs((960 - pt[0]) - flat(l)[i][0]) < 1e-9 && Math.abs(pt[1] - flat(l)[i][1]) < 1e-9));
+  }
+  {
+    const b = stickBones(stickPose("ko", 0.7, 90), 480, 500, 300, 1, 1);
+    let low = b.head[1] + b.headR; for (const [p0, p1] of b.segs) low = Math.max(low, p0[1], p1[1]);
+    check("pose: a figure lying down rests on the ground", Math.abs(low - 500) < 1e-9, `${low}`);
+  }
+
+  // US3: actions and timing.
+  const enumValues = PRIMITIVES.find((d) => d.type === "stickman")?.params.action as { values?: string[] } | undefined;
+  check("pose: STICK_ACTIONS is the action enum, in order", same([...STICK_ACTIONS], enumValues?.values));
+  check("pose: the aimed actions are point, present, reach, look", same([...STICK_TARGET_ACTIONS], ["point", "present", "reach", "look"]));
+  check("pose: each listed aimed action uses its aim", STICK_TARGET_ACTIONS.every((a) => !same(stickPose(a, 1, 30), stickPose(a, 1, 150))));
+  check("pose: a non-aimed action ignores the aim", STICK_ACTIONS.filter((a) => !STICK_TARGET_ACTIONS.includes(a)).every((a) => same(stickPose(a, 1, 30), stickPose(a, 1, 150))));
+  check("pose: STICK_CYCLES lists every action, in order", same(Object.keys(STICK_CYCLES), [...STICK_ACTIONS]));
+  check("pose: the exported constants are frozen", Object.isFrozen(STICK_ACTIONS) && Object.isFrozen(STICK_TARGET_ACTIONS) && Object.isFrozen(STICK_CYCLES));
+  const offCycle = STICK_ACTIONS.filter((a) => a !== "fall" && a !== "ko" && a !== "wave").filter((a) => [0.05, 0.3, 0.55, 0.8, 1.7, 2.9].some((t) => !near(nums(stickPose(a, t, 90)), nums(stickPose(a, t + STICK_CYCLES[a], 90)), 1e-9)));
+  check("pose: wave repeats in full every 5 s (arm 0.625 s, bob 1/0.6 s)", [0.1, 0.9, 2.3].every((t) => near(nums(stickPose("wave", t, 90)), nums(stickPose("wave", t + 5, 90)), 1e-9)));
+  check("pose: 14 actions repeat on their listed cycle", offCycle.length === 0, offCycle.join(", "));
 }
 
 if (failures > 0) {

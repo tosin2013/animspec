@@ -14,6 +14,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { processorType } from "./lib/referenceSets.js";
 import { computeHashes, goldenAssets } from "./lib/goldenHashes.js";
+import { stickPose as sourcePose } from "../src/primitives/stickman.js";
 
 // 1. Build the package.
 execSync("npm run build", { stdio: "inherit" });
@@ -57,7 +58,24 @@ for (const key of Object.keys(golden)) {
   }
 }
 
-// 4. The README ships in the package, where only absolute links work: the
+// 4. Spec 034: the built package exposes the stickman's pose helpers, and they give the source's poses.
+const surface = (await import(distUrl)) as Record<string, unknown>;
+const wanted: Record<string, string> = { STICK_ACTIONS: "object", STICK_TARGET_ACTIONS: "object", STICK_CYCLES: "object", stickPose: "function", stickBones: "function" };
+for (const [name, kind] of Object.entries(wanted)) {
+  if (typeof surface[name] !== kind) {
+    failures++;
+    console.error(`  FAIL  the package does not export ${name} (${kind})`);
+  }
+}
+if (typeof surface.stickPose === "function") {
+  const built = (surface.stickPose as typeof sourcePose)("walk", 0.4, 90);
+  if (JSON.stringify(built) !== JSON.stringify(sourcePose("walk", 0.4, 90))) {
+    failures++;
+    console.error("  FAIL  the package's stickPose differs from the source");
+  }
+}
+
+// 5. The README ships in the package, where only absolute links work: the
 // tarball has no docs/, golden/, specs/ or gallery/ (issue #112).
 const readme = fs.readFileSync("README.md", "utf8");
 const relative = [...readme.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]).filter((u) => !/^(https?:|#|mailto:)/.test(u));

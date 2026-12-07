@@ -18,6 +18,13 @@ import { mulberry32, mixSeed } from "../rng.js";
 
 type Pair = [number, number];
 type Pt = [number, number];
+/**
+ * Joint angles in degrees (spec 030; public since spec 034). Index 0 is the back limb, 1 the front. A: arm from
+ * straight down, growing forwards and up (180 = up); E: forearm bend added to A; T: thigh from straight down, growing
+ * forwards; K: shin bend back from the thigh. lean tilts the torso forwards, tilt the head on top of it, rot turns the
+ * whole body about the feet. dx, dy: hip offset in 120ths of the figure's size (dy positive is down). "Forwards"
+ * follows `face` (+1 right, -1 left).
+ */
 export interface StickPose {
   dx: number; dy: number; lean: number; tilt: number; rot: number; A: Pair; E: Pair; T: Pair; K: Pair;
   /** Spec 031: horizontal scale about the figure's x, for `spin` (negative = turned round). Absent = 1. */
@@ -31,10 +38,19 @@ const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.m
 const pulse = (u: number): number => Math.sin(Math.PI * clamp(u, 0, 1));
 const base = (): StickPose => ({ dx: 0, dy: 0, lean: 0, tilt: 0, rot: 0, A: [-10, 10], E: [10, 15], T: [-8, 8], K: [0, 0] });
 
-export const STICK_ACTIONS = ["idle", "walk", "run", "jump", "punch", "kick", "hit", "fall", "ko", "wave", "dance", "point", "present", "reach", "look", "bow", "spin"] as const;
-export const STICK_TARGET_ACTIONS: ReadonlySet<string> = new Set(["point", "present", "reach", "look"]);
-/** Cycle length in seconds at speed 1, used to spread a crowd's phases over one cycle. */
-const CYCLE: Record<string, number> = { idle: 1 / 0.6, walk: 1 / 1.4, run: 1 / 2.2, jump: 1.3, punch: 0.9, kick: 1.1, hit: 0.9, fall: 1.1, ko: 1, wave: 1 / 1.6, dance: 1 / 1.8, point: 1 / 0.6, present: 1 / 0.6, reach: 1 / 0.6, look: 1 / 0.6, bow: 1, spin: 1.2 };
+/** The 17 actions, in the `action` enum's order (spec 034: public, frozen). */
+export const STICK_ACTIONS = Object.freeze(["idle", "walk", "run", "jump", "punch", "kick", "hit", "fall", "ko", "wave", "dance", "point", "present", "reach", "look", "bow", "spin"] as const);
+export type StickAction = (typeof STICK_ACTIONS)[number];
+/** The actions that aim (private: nothing a caller does to the export below can change a frame). */
+const TARGETS: ReadonlySet<string> = new Set(["point", "present", "reach", "look"]);
+/** The actions that take an aim, as a frozen public list (spec 034). */
+export const STICK_TARGET_ACTIONS: readonly StickAction[] = Object.freeze(["point", "present", "reach", "look"] as const);
+/**
+ * Cycle length in seconds at speed 1, used to spread a crowd's phases over one cycle (spec 034: public, frozen).
+ * 14 actions repeat exactly on it. Three don't: `fall` plays once over 1.1 s and stays down; `ko`'s head moves on a
+ * 2 s period; `wave`'s arm repeats on it (0.625 s) but its body bob on 1/0.6 s, so the whole pose repeats every 5 s.
+ */
+export const STICK_CYCLES: Readonly<Record<StickAction, number>> = Object.freeze({ idle: 1 / 0.6, walk: 1 / 1.4, run: 1 / 2.2, jump: 1.3, punch: 0.9, kick: 1.1, hit: 0.9, fall: 1.1, ko: 1, wave: 1 / 1.6, dance: 1 / 1.8, point: 1 / 0.6, present: 1 / 0.6, reach: 1 / 0.6, look: 1 / 0.6, bow: 1, spin: 1.2 });
 
 /** The body actions: joint angles at local time t (seconds at speed 1). */
 const POSES: Record<string, (t: number) => StickPose> = {
@@ -104,9 +120,13 @@ const POSES: Record<string, (t: number) => StickPose> = {
   },
 };
 
-/** The pose for an action; target actions aim at angle `aim` (from the neck, in arm degrees). */
+/**
+ * The pose for an action at local time t (seconds at speed 1); public since spec 034. Aimed actions point at angle
+ * `aim` (arm degrees from straight down, measured at the neck, clamped to 0–200); others ignore it. An unknown action
+ * gives `idle`. Pure and closed-form: every call returns new objects. Pass finite numbers; nothing is validated.
+ */
 export function stickPose(action: string, t: number, aim: number): StickPose {
-  if (!STICK_TARGET_ACTIONS.has(action)) return (POSES[action] ?? POSES.idle)(t);
+  if (!TARGETS.has(action)) return (POSES[action] ?? POSES.idle)(t);
   const p = POSES.idle(t), a = clamp(aim, 0, 200);
   // A head is a plain circle, so looking shows as tilt by the target's elevation:
   // above the horizontal tilts it back, below tilts it forward, at most 35°.
@@ -118,12 +138,17 @@ export function stickPose(action: string, t: number, aim: number): StickPose {
   return p;
 }
 
+/**
+ * Joint positions in canvas units, y down (public as `StickBones` since spec 034). joints = [hip, neck, elbow0,
+ * knee0, elbow1, knee1]; segs = torso, then per side upper arm, forearm, thigh, shin; hands and feet are [back, front].
+ */
 export interface Bones { segs: Array<[Pt, Pt]>; head: Pt; headR: number; neck: Pt; hands: Pt[]; feet: Pt[]; joints: Pt[] }
 
 /**
  * Forward kinematics. One unit is a sixth of the figure's height; dx and dy
  * are in 120ths of it. rot turns the body about the feet, then lifts it so the
- * lowest point rests on the ground.
+ * lowest point rests on the ground. Limb unit L = size / 6: torso 1.9 L, upper arm 0.95 L, forearm 0.9 L, thigh
+ * and shin L, head radius 0.48 L × headScale. Public since spec 034; pure, new objects on every call.
  */
 export function stickBones(p: StickPose, x: number, ground: number, size: number, face: number, headScale: number): Bones {
   const L = size / 6;
@@ -173,11 +198,11 @@ export interface StickColours { bg: string; fg: string; accent: string; body: st
  * come back to front.
  */
 export function stickPlace(q: StickParams, f: StickFrame, W: number, H: number, seed: number, colours: StickColours): StickFigure[] {
-  const n = Math.round(clamp(q.count, 1, 12)), cycle = CYCLE[q.action] ?? 1;
+  const n = Math.round(clamp(q.count, 1, 12)), cycle = STICK_CYCLES[q.action as StickAction] ?? 1;
   const travel = (x0: number): number => (q.travel ? (((x0 + q.travel * f.t + 0.1) % 1.2) + 1.2) % 1.2 - 0.1 : x0);
   const autoFace = (x0: number): number =>
     q.facing === "left" ? -1 : q.facing === "right" ? 1
-    : STICK_TARGET_ACTIONS.has(q.action) ? (q.targetX * W >= x0 * W ? 1 : -1)
+    : TARGETS.has(q.action) ? (q.targetX * W >= x0 * W ? 1 : -1)
     : q.travel ? Math.sign(q.travel) : 1;
   const out: StickFigure[] = [];
   for (let i = 0; i < n; i++) {
@@ -221,7 +246,7 @@ function driveOffset(q: StickParams, f: StickFrame, fig: StickFigure): number {
 export function stickFigureBones(q: StickParams, f: StickFrame, fig: StickFigure, headScale: number, W: number, H: number): Bones {
   const t = f.t * q.speed + fig.phase;
   let aim = 90;
-  if (STICK_TARGET_ACTIONS.has(q.action)) {
+  if (TARGETS.has(q.action)) {
     const neutral = stickBones(POSES.idle(t), fig.x, fig.ground, fig.size, fig.face, headScale);
     const dx = (q.targetX * W - neutral.neck[0]) * fig.face, dy = q.targetY * H - neutral.neck[1];
     aim = (Math.atan2(dx, dy) * 180) / Math.PI;

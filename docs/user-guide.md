@@ -864,6 +864,73 @@ The command-line renderer writes this manifest for you, as the last JSON line on
 Save the line next to the frames (`2> render.log`, then the line containing `"manifest"`) as the
 render's handoff record.
 
+### Pose your own figures
+
+From 0.19.0 the `stickman` primitive's motion is exported, so a figure you draw yourself (a clothed
+character, a mascot, a silhouette) can walk, wave, point or bow exactly as the stick figure does, frame
+for frame. These are the primitive's own functions, not copies (spec 034):
+
+| Export | What it is |
+|---|---|
+| `STICK_ACTIONS` | The 17 action names, in the `action` enum's order (frozen) |
+| `STICK_TARGET_ACTIONS` | The actions that take an aim: `point`, `present`, `reach`, `look` (frozen) |
+| `STICK_CYCLES` | Seconds per cycle at speed 1, per action (frozen) |
+| `stickPose(action, t, aim)` | The joint angles at local time `t` seconds; an unknown action gives `idle` |
+| `stickBones(pose, x, ground, size, face, headScale)` | Joint positions on your canvas |
+| types `StickAction`, `StickPose`, `StickBones` | The shapes above |
+
+```ts
+import fs from "node:fs";
+import { createCanvas } from "@napi-rs/canvas";
+import { stickPose, stickBones } from "animspec";
+
+const canvas = createCanvas(480, 360), ctx = canvas.getContext("2d");
+ctx.fillStyle = "#fff8e7"; ctx.fillRect(0, 0, 480, 360);
+
+// A figure 240 px tall, standing at x 240 on a ground line at y 330, facing right, mid-walk.
+const pose = stickPose("walk", 0.25, 90);
+const bones = stickBones(pose, 240, 330, 240, 1, 1);
+
+ctx.strokeStyle = "#1f5fd1"; ctx.lineWidth = 10; ctx.lineCap = "round";
+for (const [a, b] of bones.segs) { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+ctx.fillStyle = "#e4202a";
+ctx.beginPath(); ctx.arc(bones.head[0], bones.head[1], bones.headR, 0, Math.PI * 2); ctx.fill();
+
+fs.writeFileSync("walk.png", canvas.toBuffer("image/png"));
+```
+
+**Units and conventions.**
+- **Angles** are in degrees. `A` is the arm from straight down, growing forwards and up (180 is straight
+  up), and `E` is the forearm bend added to it. `T` is the thigh from straight down, growing forwards, and
+  `K` the shin bend back. `lean` tilts the torso forwards, `tilt` the head on top of it, and `rot` turns the
+  whole body about the feet. Index 0 is the back limb, 1 the front. "Forwards" follows `face`: 1 is right,
+  -1 is left.
+- **`dx` and `dy`** offset the hip in 120ths of `size`; positive `dy` is down.
+- **Lengths** use `L = size / 6`: torso 1.9 L, upper arm 0.95 L, forearm 0.9 L, thigh and shin L each, head
+  radius 0.48 L × `headScale`. A straight stand puts the head top about 5 L above the ground.
+- **Positions** are in your canvas units, y down. `joints` is `[hip, neck, elbow0, knee0, elbow1, knee1]`;
+  `segs` is the torso, then per side upper arm, forearm, thigh and shin.
+- **Inputs** are not validated: pass finite numbers. Every call returns new objects.
+
+**Aiming.** The aimed actions point at `aim`: arm degrees from straight down, measured at the neck,
+clamped to 0–200. The primitive turns a target `(tx, ty)` into an aim from the idle pose's neck:
+
+```ts
+const neck = stickBones(stickPose("idle", t, 90), x, ground, size, face, 1).neck;
+const aim = (Math.atan2((tx - neck[0]) * face, ty - neck[1]) * 180) / Math.PI;
+```
+
+**Looping.** 14 actions repeat exactly on `STICK_CYCLES`. Three don't:
+- `fall` plays once over 1.1 s and stays down;
+- `ko`'s head moves on a 2 s period;
+- `wave`'s arm repeats every 0.625 s, but its body bob every 1/0.6 s, so the whole pose repeats every 5 s.
+
+**What the primitive adds.** On top of these poses, `stickman` adds its signal bob (`drive`) and a crowd's
+phase offsets. Neither is exported.
+
+**Stability.** The values change only when the stickman's frames change. Such a change comes with a
+golden update and a row in `golden/CHANGES.md`, and is named in the changelog.
+
 ### Authoring specs with a model
 
 Show a model a bounded vocabulary, then validate what it returns, in one loop:
@@ -1054,6 +1121,7 @@ The full list of changes in each release is in [CHANGELOG.md](https://github.com
 | 0.8.2 | 2026-10-28 | Reporting fixes: layers past 12 are reported (#155); the CLI prints the validator's errors and gains `--strict` (#154); the asset-id rule is stated; `type-reveal`'s wrap box is documented and reported off-frame (#156); `decodeSignalTrack` accepts raw file bytes (#157) |
 | 0.9.0 | 2026-10-28 | Vocabulary 19: `pixelMode` (whole-pixel, palette-exact `bars`, `hbars`, `rings`, `emitter`, `particles` and `image`, and rounded camera offsets; #111, #159) `tone2` on `bars` and `rings` (#158); the `versus-bars` and `hud-score` arcade HUD and the CPS II and tate style profiles (#105, #106); the `ticker` primitive (#139) |
 | 0.10.0 | 2026-10-28 | Vocabulary 22: palette profiles `gameboy-dmg` and `genesis` (#102, #104), `dither` `matrix: "2"`, `tetris` in pixel mode; the `fighter` character with `sprite` `pose` and `variant`; the `line-chart` primitive (#133); Game Boy, Genesis and horizontal arcade style profiles |
+| 0.19.0 | 2026-12-06 | The stickman's motion exported (spec 034): `STICK_ACTIONS`, `STICK_TARGET_ACTIONS`, `STICK_CYCLES`, `stickPose`, `stickBones` and their types; no frame changes |
 | 0.18.0 | 2026-12-06 | Vocabulary 33: print-art styles (spec 033, #143): the `pop` profile, `halftone` and `burst` |
 | 0.17.0 | 2026-12-03 | Vocabulary 32: `table-reveal` layout and `stat-callout` caption wrap (#222), `type-reveal` `fit` (#202), `image` `loop` once/pingpong (#173) |
 | 0.16.0 | 2026-12-03 | Vocabulary 30: `code-block`, `pie`, and `caption` `labelIndex` (#218, #219, #217); composition budgets timed first (#224) |
