@@ -4,7 +4,7 @@ Which feature specs the project needs, in what order, and what each one waits on
 intent lives in the "AnimSpec Core — PRD"; this file only maps it onto specs. Update it when a
 spec is written, shipped, or re-ordered.
 
-Last updated: 2026-10-28 (spec 026 for 0.9.0)
+Last updated: 2026-12-07 (v1.0 redefined; spec 034 released in 1.0.0)
 
 ## Milestones and their gates
 
@@ -13,9 +13,12 @@ Last updated: 2026-10-28 (spec 026 for 0.9.0)
 | M0 Extract | Code copied in, determinism gate slimmed, missing gates added | All 29 primitives pass every gate; open-source decision recorded |
 | M1 Go public | Name, licence, contribution rules, gallery, npm package | The private product renders from the package with identical hashes |
 | M2 50 primitives | Data-viz and text categories, first outside contributions, tiers enforced | LLM spec quality holds at 50 primitives |
-| M3 v1.0 | 100 primitives, kits re-tuned, spec format v1.0 | None; growth stays open after |
+| M3 v1.0 | Characters that move and talk: the stickman's motion exported for callers' own figures (spec 034), a stable public surface and spec format | Reached in 1.0.0 (2026-12-07); from here a breaking change is a major version |
+| M4 100 primitives | 100 primitives, kits re-tuned, spec format freeze reviewed | None; growth stays open after |
 
-The figure of 100 primitives is a horizon for v1.0, not a quota. A primitive is added only
+v1.0 was redefined on 2026-12-07: it marks characters that move and talk (animspec exports the motion; the
+animspec-skills face and body builders draw on it) and a stable surface, not a primitive count. The figure of
+100 primitives moved to M4 and is a horizon, not a quota. A primitive is added only
 when it passes the new-primitive rule and the gates; the count follows from that.
 
 ## Specs
@@ -54,9 +57,10 @@ when it passes the new-primitive rule and the gates; the count follows from that
 | 030 | [Stickman, the default avatar](030-stickman-avatar/spec.md): a core `stickman` primitive with 15 actions, targets, speech, coords-driven moves, single-layer crowds and six styles; in the data-viz, minimal and arcade kits; presenter, fight and dance showcase loops | 0.11.0 | Shipped in 0.11.0 | Now |
 | 031 | [Stickman spin, bow and off-frame position](031-stickman-spin-bow/spec.md) (#179, #182): `bow` and `spin` actions; `x` from -0.5 to 1.5 for walk-ins; extends 030 | 0.12.0 | Shipped in 0.12.0 | Now |
 | 032 | [Place anything](032-place-anything/spec.md) (#205, #204, #197, #172, #195, #198): placed and sized `grid`s with `gap` and a 15-colour palette; x/y on the centred primitives and `led`; `rings` radius and period; `emitter` colour and point | 0.13.0 | Shipped in 0.13.0 | Now |
-| 033 | [Print-art styles](033-print-art/spec.md) (#143): the `pop` palette profile, `halftone` (Ben-Day, tone, offset, manga screentone) and `burst` (static, level or beat, with a rate-limited inversion); constitution 6.4.0 | 0.18.0 | Released in 0.18.0, not yet released | Now |
+| 033 | [Print-art styles](033-print-art/spec.md) (#143): the `pop` palette profile, `halftone` (Ben-Day, tone, offset, manga screentone) and `burst` (static, level or beat, with a rate-limited inversion); constitution 6.4.0 | 0.18.0 | Released in 0.18.0 | Now |
 | — | Primitive batches, one spec per category (numbered when written) | M2 | Started: 7 primitives through accepted proposals in 0.14.0 (#209, #210, #135, #136, #137, #138, #142); `bullet-list` in 0.15.0 (#216); `code-block` and `pie` in 0.16.0 (#218, #219); layout and fit params in 0.17.0 (#222, #202, #173) | Once outside contributions can start |
-| later | Kit re-tuning and spec format v1.0 freeze | M3 | Not started | After the 50-primitive LLM evaluation |
+| 034 | [Pose export](034-pose-export/spec.md): the `stickman` primitive's pose helpers (`STICK_ACTIONS`, `STICK_TARGET_ACTIONS`, `STICK_CYCLES`, `stickPose`, `stickBones`) on the public surface; no frame changes; constitution 6.5.0 | 1.0.0 (M3) | Released in 1.0.0 | Now |
+| later | Kit re-tuning and spec format freeze review | M4 | Not started | After the 50-primitive LLM evaluation |
 
 ### Notes on each
 
