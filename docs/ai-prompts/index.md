@@ -32,7 +32,9 @@ A model can only use what you show it. Three things, in this order:
 2. **The public API** — `drawSpec`, `validateAnimSpec`, the SignalFrame track
    (`encodeSignalTrack` / `decodeSignalTrack`, and the per-frame reader
    `readSignalTrackHeader` / `readSignalFrame` / `indexSignalTrackSidecar`),
-   `VOCABULARY_VERSION`, and the `animspec render` command for pre-rendering.
+   `VOCABULARY_VERSION`, the `animspec render` command for pre-rendering, and
+   (1.0.0) the stickman's motion for figures the host draws itself: `STICK_ACTIONS`,
+   `stickPose` and `stickBones`.
 
 3. **The rules** — paste this into every prompt:
 
@@ -75,7 +77,10 @@ stick figure that acts (walk, run, jump, punch, kick, fall, dance, bow, spin), p
 target, speaks the frame's label, stands where the host's `coords` say, and draws a whole
 crowd from one layer. It is in the core vocabulary, so a model sees it by default. The first
 three cases below are built on it; `figure` (silhouettes) and `rig` (a talking cut-out)
-remain for their own looks.
+remain for their own looks. From 1.0.0 a host can also draw its own character (a mascot,
+a clothed cartoon) over the stickman's exported motion, so it walks, waves and points exactly
+as the stick figure does: see [Pose your own figure](./pose-your-own-figure.md) and the user
+guide's [Pose your own figures](../user-guide#pose-your-own-figures).
 
 | Case | File |
 | --- | --- |
@@ -90,6 +95,11 @@ remain for their own looks.
 | Documentary staging (thought experiments) | [documentary-staging.md](./documentary-staging.md) |
 | Spec sandbox (edit JSON → render → dropped report) | [spec-sandbox.md](./spec-sandbox.md) |
 | Static showcase (pre-rendered loops / CLI PNGs) | [static-showcase.md](./static-showcase.md) |
+| Pose your own figure (a host-drawn character on the stickman's motion, 1.0.0) | [pose-your-own-figure.md](./pose-your-own-figure.md) |
+| Live presentation builder (chat with a model, slides render beside the chat, export MP4 and PDF) | [presentation-deck.md](./presentation-deck.md) |
+| Data story video (a CSV and a claim, every number sourced) | [data-story.md](./data-story.md) |
+| Comic and pop-art panels (print inks, halftones, bursts, speech) | [comic-print.md](./comic-print.md) |
+| Retro pixel scene (palette sprites with no image files, console profiles) | [retro-pixel-scene.md](./retro-pixel-scene.md) |
 
 ## What to check in the AI's output
 

@@ -122,7 +122,9 @@ ${cards}
 
 function showcasePage(): string {
   const inline = (s: string) => escapeHtml(s).replace(/`([^`]+)`/g, "<code>$1</code>");
-  const releases = [...new Set(SHOWCASE.map((c) => c.since))];
+  // Newest release first, whatever order the cases are listed in.
+  const semver = (v: string) => v.split(".").map(Number);
+  const releases = [...new Set(SHOWCASE.map((c) => c.since))].sort((a, b) => { const [x, y] = [semver(a), semver(b)]; return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]; });
   const sections = releases.map((since) => {
     const cards = SHOWCASE.filter((c) => c.since === since).map((c) => [
       `  <figure class="card${String(c.spec.background) === "transparent" ? " transparent" : ""}">`,

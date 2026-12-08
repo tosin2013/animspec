@@ -13,6 +13,16 @@ signal and seed always produce the same frame.
 Every moving pixel on this site was drawn by the committed library from a fixed
 seed, and any machine can regenerate it byte for byte.
 
+## What 1.0 means
+
+animspec 1.0 is characters that move and talk on a stable public surface and spec format.
+The `stickman`'s motion is exported (`stickPose`, `stickBones`), so a figure you draw
+yourself walks, waves, points and bows exactly as the stick figure does, frame for frame.
+From 1.0.0 a breaking change to the exports or the spec format is a major version; new
+primitives and vocabulary bumps are minor. The [showcase](/showcase) shows what each release
+added, and [AI prompting](/ai-prompts/) has ready prompts for decks, data stories, comics,
+retro scenes and host-drawn characters.
+
 ## The promise
 
 | Situation | Guarantee |
@@ -70,6 +80,8 @@ choosing fonts.
 ## Where to go
 
 - [Gallery](/gallery): every primitive in the vocabulary, animating
+- [Showcase](/showcase): params and spec options the gallery's defaults hide, release by release
+- [AI prompting](/ai-prompts/): prompts that get an AI to build an animspec host, by use case
 - [Contribute](/contribute): the rule, the style rubric, the gates, and the path to a first pull request
 - [User guide](/user-guide): install, write a spec, render frames, troubleshoot
 - [Vocabulary](/vocabulary): every primitive, its params, its tier
