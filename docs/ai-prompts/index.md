@@ -96,7 +96,7 @@ guide's [Pose your own figures](../user-guide#pose-your-own-figures).
 | Spec sandbox (edit JSON → render → dropped report) | [spec-sandbox.md](./spec-sandbox.md) |
 | Static showcase (pre-rendered loops / CLI PNGs) | [static-showcase.md](./static-showcase.md) |
 | Pose your own figure (a host-drawn character on the stickman's motion, 1.0.0) | [pose-your-own-figure.md](./pose-your-own-figure.md) |
-| Presentation deck video (bullets, code, tables, charts as slides) | [presentation-deck.md](./presentation-deck.md) |
+| Live presentation builder (chat with a model, slides render beside the chat, export MP4 and PDF) | [presentation-deck.md](./presentation-deck.md) |
 | Data story video (a CSV and a claim, every number sourced) | [data-story.md](./data-story.md) |
 | Comic and pop-art panels (print inks, halftones, bursts, speech) | [comic-print.md](./comic-print.md) |
 | Retro pixel scene (palette sprites with no image files, console profiles) | [retro-pixel-scene.md](./retro-pixel-scene.md) |
