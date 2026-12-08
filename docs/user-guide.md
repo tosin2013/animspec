@@ -171,7 +171,7 @@ A spec has this shape:
 | `assets` | object of id → `{ sha256, width, height }` | Image assets the spec uses (0.8.0). The host passes the decoded bitmaps; the command-line renderer loads `<id>.png` next to the spec and checks the sha256. Optional. |
 | `sequence` | array of clips | A shot list instead of top-level `layers` (0.8.0): each clip has `from`/`to` frames, its own `layers` and `camera`, and an optional `transition`. Optional. |
 | `pixelAspect` | number, 0.5 to 2 | The intended pixel shape (height ÷ width), e.g. `1.2` for VGA Mode 13h. Metadata only: recorded in the command-line manifest so an encoder can stretch the output; it never changes a pixel. Optional. |
-| `profile` | `"gameboy-dmg"` or `"genesis"` | A named palette profile (0.10.0), honoured only with `creative: true`. See [Palette profiles](#palette-profiles). Optional. |
+| `profile` | `"gameboy-dmg"`, `"genesis"` or `"pop"` | A named palette profile (0.10.0; `pop` 0.18.0), honoured only with `creative: true`. See [Palette profiles](#palette-profiles). Optional. |
 | `pixelMode` | `true` or `false` | Whole-pixel drawing (0.9.0): camera offsets rounded, no smoothing, and palette-exact edges in `bars`, `hbars`, `rings`, `emitter`, `particles` and `image`. See [Pixel mode](#pixel-mode). Optional. |
 | `roles` | object of role name → hex color | Named colours for palette roles, such as a sprite character's hair or cloak. Used only when `creative` is true. Optional. |
 | `font` | `"dejavu"`, `"jetbrains"` or `"plex"` | The font for all text layers. Optional. |

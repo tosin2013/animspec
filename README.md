@@ -42,7 +42,7 @@ are assumed to agree and are not verified.
 | Path | What it is |
 | --- | --- |
 | `src/specInterpreter.ts` | Reference interpreter: `drawSpec(ctx, dims, frame, spec, opts)`, plus the spec-level `camera` transform and the per-layer `bind` evaluation |
-| `src/primitives/registry.ts` | The vocabulary: 38 primitives, their param schemas, `sanitizeLayer`, `buildJsonSchema`, `buildVocabPrompt`, `sanitizeBind` |
+| `src/primitives/registry.ts` | The vocabulary (every primitive and its tier: see `VOCABULARY.md`), the primitives' param schemas, `sanitizeLayer`, `buildJsonSchema`, `buildVocabPrompt`, `sanitizeBind` |
 | `src/primitives/selector.ts` | Deterministic subset / kit selection for LLM prompts |
 | `src/specValidator.ts` | `validateAnimSpec` — drops unknown layers, clamps params, reports malformed binds and cameras |
 | `src/signalframe/` | The SignalFrame track format: `encodeSignalTrack` / `decodeSignalTrack`, the per-frame reader, the `viseme`/`beat` extras chunk |

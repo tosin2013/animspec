@@ -11,6 +11,340 @@ per second; transparent examples sit on a checkerboard so the alpha is visible.
 
 Rendered with `npm run showcase:generate`
 
+## Added in 0.18.0
+
+<div class="cards">
+  <figure class="card">
+    <img src="/showcase/pop-print.gif" alt="Pop print" loading="lazy">
+    <figcaption>
+      <h3>Pop print</h3>
+      <p><code>profile: &quot;pop&quot;</code> with two Ben-Day <code>halftone</code> regions on one continuous grid, an offset strip, a <code>burst</code> with speed lines that pulses with the level, and a bold <code>stickman</code> pointing at it. The dots breathe within a tenth of their level; the grid never moves.</p>
+      <details><summary>Spec</summary><pre v-pre>{
+ &quot;background&quot;: &quot;white&quot;,
+ &quot;profile&quot;: &quot;pop&quot;,
+ &quot;layers&quot;: [
+  {
+   &quot;type&quot;: &quot;halftone&quot;,
+   &quot;colors&quot;: &quot;red&quot;,
+   &quot;level&quot;: 0.4,
+   &quot;x1&quot;: 0.5,
+   &quot;y1&quot;: 0.75
+  },
+  {
+   &quot;type&quot;: &quot;halftone&quot;,
+   &quot;colors&quot;: &quot;blue&quot;,
+   &quot;level&quot;: 0.3,
+   &quot;x0&quot;: 0.5,
+   &quot;y1&quot;: 0.75
+  },
+  {
+   &quot;type&quot;: &quot;halftone&quot;,
+   &quot;mode&quot;: &quot;offset&quot;,
+   &quot;cell&quot;: 0.04,
+   &quot;level&quot;: 0.3,
+   &quot;y0&quot;: 0.75
+  },
+  {
+   &quot;type&quot;: &quot;burst&quot;,
+   &quot;x&quot;: 0.68,
+   &quot;y&quot;: 0.38,
+   &quot;size&quot;: 0.5,
+   &quot;fill&quot;: &quot;yellow&quot;,
+   &quot;lines&quot;: true,
+   &quot;drive&quot;: &quot;level&quot;
+  },
+  {
+   &quot;type&quot;: &quot;stickman&quot;,
+   &quot;action&quot;: &quot;point&quot;,
+   &quot;x&quot;: 0.25,
+   &quot;y&quot;: 0.72,
+   &quot;scale&quot;: 0.55,
+   &quot;targetX&quot;: 0.6,
+   &quot;targetY&quot;: 0.35,
+   &quot;style&quot;: &quot;bold&quot;
+  }
+ ]
+}</pre></details>
+    </figcaption>
+  </figure>
+</div>
+
+## Added in 0.17.0
+
+<div class="cards">
+  <figure class="card">
+    <img src="/showcase/slide-table.png" alt="A table under its heading" loading="lazy">
+    <figcaption>
+      <h3>A table under its heading</h3>
+      <p><code>table-reveal</code> placed and sized with <code>x</code>, <code>w</code>, <code>y</code> and <code>h</code> so it sits under a <code>type-reveal</code> heading; the rows are the frame's <code>labels</code>, split on <code>|</code>. The heading is one line (<code>mode: &quot;line&quot;</code>) with <code>fit: &quot;shrink&quot;</code>, so a title too long for <code>maxWidth</code> gets a smaller font instead of running off the slide.</p>
+      <details><summary>Spec</summary><pre v-pre>{
+ &quot;accent&quot;: &quot;#ff2d2d&quot;,
+ &quot;layers&quot;: [
+  {
+   &quot;type&quot;: &quot;type-reveal&quot;,
+   &quot;text&quot;: &quot;Quarterly revenue by region, second half of the year&quot;,
+   &quot;mode&quot;: &quot;line&quot;,
+   &quot;framesPerUnit&quot;: 1,
+   &quot;fontSize&quot;: 96,
+   &quot;y&quot;: 0.14,
+   &quot;maxWidth&quot;: 0.84,
+   &quot;fit&quot;: &quot;shrink&quot;
+  },
+  {
+   &quot;type&quot;: &quot;table-reveal&quot;,
+   &quot;cols&quot;: 3,
+   &quot;rows&quot;: 4,
+   &quot;interval&quot;: 0.1,
+   &quot;drive&quot;: &quot;none&quot;,
+   &quot;x&quot;: 0.08,
+   &quot;w&quot;: 0.84,
+   &quot;y&quot;: 0.6,
+   &quot;h&quot;: 0.62
+  }
+ ]
+}</pre></details>
+    </figcaption>
+  </figure>
+</div>
+
+## Added in 0.16.0
+
+<div class="cards">
+  <figure class="card">
+    <img src="/showcase/slide-code-pie.gif" alt="Code and a donut on one slide" loading="lazy">
+    <figcaption>
+      <h3>Code and a donut on one slide</h3>
+      <p><code>code-block</code> reveals its <code>code</code> line by line (<code>framesPerLine</code>) and tints lines 2 to 3 (<code>highlight</code>, <code>highlightTo</code>); a <code>pie</code> with a <code>hole</code> sweeps in its shares from the frame's <code>coords</code> and pulls the <code>highlight</code> slice out. <code>caption</code> with <code>labelIndex: 4</code> reads the label after the chart's four, so a caption shares a frame with label-driven data.</p>
+      <details><summary>Spec</summary><pre v-pre>{
+ &quot;accent&quot;: &quot;#ff2d2d&quot;,
+ &quot;layers&quot;: [
+  {
+   &quot;type&quot;: &quot;code-block&quot;,
+   &quot;code&quot;: &quot;const s = validateAnimSpec(raw);\\nwarn(s.dropped);\\nconst f = signal.at(i);\\ndrawSpec(ctx, dims, f, s.spec);\\nsave(ctx, i);&quot;,
+   &quot;framesPerLine&quot;: 6,
+   &quot;highlight&quot;: 2,
+   &quot;highlightTo&quot;: 3,
+   &quot;fontSize&quot;: 44,
+   &quot;x&quot;: 0.04,
+   &quot;y&quot;: 0.16,
+   &quot;w&quot;: 0.56,
+   &quot;drive&quot;: &quot;none&quot;
+  },
+  {
+   &quot;type&quot;: &quot;pie&quot;,
+   &quot;count&quot;: 4,
+   &quot;hole&quot;: 0.5,
+   &quot;highlight&quot;: 0,
+   &quot;pull&quot;: 0.08,
+   &quot;sweepFrames&quot;: 30,
+   &quot;x&quot;: 0.78,
+   &quot;y&quot;: 0.44,
+   &quot;size&quot;: 0.4,
+   &quot;drive&quot;: &quot;none&quot;
+  },
+  {
+   &quot;type&quot;: &quot;caption&quot;,
+   &quot;labelIndex&quot;: 4,
+   &quot;case&quot;: &quot;asis&quot;,
+   &quot;box&quot;: &quot;none&quot;
+  }
+ ]
+}</pre></details>
+    </figcaption>
+  </figure>
+</div>
+
+## Added in 0.15.0
+
+<div class="cards">
+  <figure class="card">
+    <img src="/showcase/slide-bullets.gif" alt="Bullet points that build" loading="lazy">
+    <figcaption>
+      <h3>Bullet points that build</h3>
+      <p><code>bullet-list</code> adds one point every 18 frames (<code>framesPerItem</code>), each fading in; the newest is in the accent colour and <code>past: &quot;dim&quot;</code> fades the earlier ones. <code>marker: &quot;check&quot;</code> draws its ticks as paths, so no font is needed for them.</p>
+      <details><summary>Spec</summary><pre v-pre>{
+ &quot;accent&quot;: &quot;#ff2d2d&quot;,
+ &quot;layers&quot;: [
+  {
+   &quot;type&quot;: &quot;bullet-list&quot;,
+   &quot;items&quot;: &quot;Same spec, same frames|Signals drive the motion|Validate what a model writes|Every pixel is reproducible&quot;,
+   &quot;marker&quot;: &quot;check&quot;,
+   &quot;past&quot;: &quot;dim&quot;,
+   &quot;startFrame&quot;: 4,
+   &quot;framesPerItem&quot;: 18,
+   &quot;fontSize&quot;: 80,
+   &quot;y&quot;: 0.22,
+   &quot;drive&quot;: &quot;none&quot;
+  }
+ ]
+}</pre></details>
+    </figcaption>
+  </figure>
+</div>
+
+## Added in 0.14.0
+
+<div class="cards">
+  <figure class="card">
+    <img src="/showcase/data-bars.gif" alt="A bar chart of the host's numbers" loading="lazy">
+    <figcaption>
+      <h3>A bar chart of the host's numbers</h3>
+      <p><code>data-bars</code> draws one bar per frame coord (its <code>y</code> is the value, already scaled) named by the frame's <code>labels</code>; the bars grow in one after another (<code>framesPerBar</code>, <code>growFrames</code>), <code>highlight: 5</code> puts June in accent, and <code>values: true</code> adds the value ticks.</p>
+      <details><summary>Spec</summary><pre v-pre>{
+ &quot;accent&quot;: &quot;#ff2d2d&quot;,
+ &quot;layers&quot;: [
+  {
+   &quot;type&quot;: &quot;data-bars&quot;,
+   &quot;count&quot;: 6,
+   &quot;highlight&quot;: 5,
+   &quot;values&quot;: true,
+   &quot;framesPerBar&quot;: 5,
+   &quot;growFrames&quot;: 15,
+   &quot;y&quot;: 0.52,
+   &quot;h&quot;: 0.72
+  }
+ ]
+}</pre></details>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <img src="/showcase/hypercube.gif" alt="A turning hypercube" loading="lazy">
+    <figcaption>
+      <h3>A turning hypercube</h3>
+      <p><code>hypercube</code> with <code>dims: 5</code> turns in the <code>wv</code> plane and is projected with perspective to 2D; edges along the newest dimension are in accent (<code>accentNew</code>). Behind it, <code>speed-lines</code> in <code>radial</code> mode keep a clear centre with <code>inner</code>.</p>
+      <details><summary>Spec</summary><pre v-pre>{
+ &quot;accent&quot;: &quot;#ff2d2d&quot;,
+ &quot;layers&quot;: [
+  {
+   &quot;type&quot;: &quot;speed-lines&quot;,
+   &quot;inner&quot;: 0.55,
+   &quot;count&quot;: 70
+  },
+  {
+   &quot;type&quot;: &quot;hypercube&quot;,
+   &quot;dims&quot;: 5,
+   &quot;plane&quot;: &quot;wv&quot;,
+   &quot;speed&quot;: 1,
+   &quot;size&quot;: 0.9,
+   &quot;drive&quot;: &quot;none&quot;
+  }
+ ]
+}</pre></details>
+    </figcaption>
+  </figure>
+</div>
+
+## Added in 0.13.0
+
+<div class="cards">
+  <figure class="card">
+    <img src="/showcase/pixel-sprite.png" alt="A sprite with no image file" loading="lazy">
+    <figcaption>
+      <h3>A sprite with no image file</h3>
+      <p>A placed <code>grid</code> (<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>, <code>gap: 0</code>, <code>solid</code>) draws a 12 × 12 sprite from its <code>pattern</code>: digits <code>1</code> to <code>5</code> draw the roles named in <code>colors</code>, up to 15 of them, as a 16-bit console would. The <code>rings</code> behind it are placed with <code>x</code>, <code>y</code> and <code>radius</code>.</p>
+      <details><summary>Spec</summary><pre v-pre>{
+ &quot;background&quot;: &quot;white&quot;,
+ &quot;accent&quot;: &quot;#ff2d2d&quot;,
+ &quot;roles&quot;: {
+  &quot;p1&quot;: &quot;#120a1e&quot;,
+  &quot;p2&quot;: &quot;#7fa8d8&quot;,
+  &quot;p3&quot;: &quot;#e8eef8&quot;,
+  &quot;p4&quot;: &quot;#ffd23f&quot;
+ },
+ &quot;layers&quot;: [
+  {
+   &quot;type&quot;: &quot;rings&quot;,
+   &quot;x&quot;: 0.5,
+   &quot;y&quot;: 0.5,
+   &quot;radius&quot;: 0.42,
+   &quot;count&quot;: 4,
+   &quot;period&quot;: 4
+  },
+  {
+   &quot;type&quot;: &quot;grid&quot;,
+   &quot;solid&quot;: true,
+   &quot;gap&quot;: 0,
+   &quot;cols&quot;: 12,
+   &quot;rows&quot;: 12,
+   &quot;colors&quot;: &quot;p1,p2,p3,accent,p4&quot;,
+   &quot;pattern&quot;: &quot;....1111..../...122221.../..12222221../..13333331../..13433431../..13333331../..12222221../.1122222211./1.12255221.1/..12222221../..121..121../..11....11..&quot;,
+   &quot;x&quot;: 0.5,
+   &quot;y&quot;: 0.5,
+   &quot;width&quot;: 0.32,
+   &quot;height&quot;: 0.569
+  }
+ ]
+}</pre></details>
+    </figcaption>
+  </figure>
+</div>
+
+## Added in 0.12.0
+
+<div class="cards">
+  <figure class="card">
+    <img src="/showcase/stickman-walk-in.gif" alt="stickman: walk in, bow, spin" loading="lazy">
+    <figcaption>
+      <h3>stickman: walk in, bow, spin</h3>
+      <p>A <code>sequence</code> of three clips. The figure walks in from off-frame: <code>x</code> now ranges from -0.5 to 1.5, and a <code>bind</code> maps the host's level (rising over the first 1.5 seconds) to <code>x</code> from -0.2 to 0.5. Then a <code>bow</code> (lean, hold, rise) and a <code>spin</code>, drawn in accent.</p>
+      <details><summary>Spec</summary><pre v-pre>{
+ &quot;accent&quot;: &quot;#ff2d2d&quot;,
+ &quot;sequence&quot;: [
+  {
+   &quot;from&quot;: 0,
+   &quot;to&quot;: 45,
+   &quot;layers&quot;: [
+    {
+     &quot;type&quot;: &quot;stickman&quot;,
+     &quot;action&quot;: &quot;walk&quot;,
+     &quot;facing&quot;: &quot;right&quot;,
+     &quot;scale&quot;: 0.6,
+     &quot;style&quot;: &quot;bold&quot;,
+     &quot;bind&quot;: {
+      &quot;x&quot;: {
+       &quot;from&quot;: &quot;amplitude&quot;,
+       &quot;out&quot;: [
+        -0.2,
+        0.5
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   &quot;from&quot;: 45,
+   &quot;to&quot;: 66,
+   &quot;layers&quot;: [
+    {
+     &quot;type&quot;: &quot;stickman&quot;,
+     &quot;action&quot;: &quot;bow&quot;,
+     &quot;x&quot;: 0.5,
+     &quot;scale&quot;: 0.6,
+     &quot;style&quot;: &quot;bold&quot;
+    }
+   ]
+  },
+  {
+   &quot;from&quot;: 66,
+   &quot;to&quot;: 90,
+   &quot;layers&quot;: [
+    {
+     &quot;type&quot;: &quot;stickman&quot;,
+     &quot;action&quot;: &quot;spin&quot;,
+     &quot;x&quot;: 0.5,
+     &quot;scale&quot;: 0.6,
+     &quot;style&quot;: &quot;bold&quot;,
+     &quot;colour&quot;: &quot;accent&quot;
+    }
+   ]
+  }
+ ]
+}</pre></details>
+    </figcaption>
+  </figure>
+</div>
+
 ## Added in 0.11.0
 
 <div class="cards">
@@ -167,64 +501,6 @@ Rendered with `npm run showcase:generate`
    &quot;scale&quot;: 0.36,
    &quot;y&quot;: 0.9,
    &quot;drive&quot;: &quot;beat&quot;
-  }
- ]
-}</pre></details>
-    </figcaption>
-  </figure>
-</div>
-
-## Added in 0.18.0
-
-<div class="cards">
-  <figure class="card">
-    <img src="/showcase/pop-print.gif" alt="Pop print" loading="lazy">
-    <figcaption>
-      <h3>Pop print</h3>
-      <p><code>profile: &quot;pop&quot;</code> with two Ben-Day <code>halftone</code> regions on one continuous grid, an offset strip, a <code>burst</code> with speed lines that pulses with the level, and a bold <code>stickman</code> pointing at it. The dots breathe within a tenth of their level; the grid never moves.</p>
-      <details><summary>Spec</summary><pre v-pre>{
- &quot;background&quot;: &quot;white&quot;,
- &quot;profile&quot;: &quot;pop&quot;,
- &quot;layers&quot;: [
-  {
-   &quot;type&quot;: &quot;halftone&quot;,
-   &quot;colors&quot;: &quot;red&quot;,
-   &quot;level&quot;: 0.4,
-   &quot;x1&quot;: 0.5,
-   &quot;y1&quot;: 0.75
-  },
-  {
-   &quot;type&quot;: &quot;halftone&quot;,
-   &quot;colors&quot;: &quot;blue&quot;,
-   &quot;level&quot;: 0.3,
-   &quot;x0&quot;: 0.5,
-   &quot;y1&quot;: 0.75
-  },
-  {
-   &quot;type&quot;: &quot;halftone&quot;,
-   &quot;mode&quot;: &quot;offset&quot;,
-   &quot;cell&quot;: 0.04,
-   &quot;level&quot;: 0.3,
-   &quot;y0&quot;: 0.75
-  },
-  {
-   &quot;type&quot;: &quot;burst&quot;,
-   &quot;x&quot;: 0.68,
-   &quot;y&quot;: 0.38,
-   &quot;size&quot;: 0.5,
-   &quot;fill&quot;: &quot;yellow&quot;,
-   &quot;lines&quot;: true,
-   &quot;drive&quot;: &quot;level&quot;
-  },
-  {
-   &quot;type&quot;: &quot;stickman&quot;,
-   &quot;action&quot;: &quot;point&quot;,
-   &quot;x&quot;: 0.25,
-   &quot;y&quot;: 0.72,
-   &quot;scale&quot;: 0.55,
-   &quot;targetX&quot;: 0.6,
-   &quot;targetY&quot;: 0.35,
-   &quot;style&quot;: &quot;bold&quot;
   }
  ]
 }</pre></details>
